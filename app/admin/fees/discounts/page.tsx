@@ -130,7 +130,10 @@ export default async function DiscountsPage() {
  <td className="px-6 py-4 text-foreground ">
  Month {discount.applicableFromMonth}
  {discount.discountDuration === 'ENTIRE_COURSE' && (
- <span> - Month {discount.applicableToMonth}</span>
+ <span>
+ {' - '}
+ {discount.applicableToMonth ? `Month ${discount.applicableToMonth}` : 'End of Course'}
+ </span>
  )}
  </td>
  <td className="px-6 py-4 text-right">

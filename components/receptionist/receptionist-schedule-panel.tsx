@@ -171,25 +171,43 @@ export function ReceptionistSchedulePanel({ roomGroups, rawAssignments = [], roo
       </div>
 
       {/* Main Tab Views */}
-      {activeTab === 'matrix' && rawAssignments.length > 0 && (
-        <ScheduleMatrixGrid
-          assignments={rawAssignments as MatrixAssignment[]}
-          rooms={rooms}
-          baseEnrollUrl="/receptionist/enrollment/new"
-        />
+      {activeTab === 'matrix' && (
+        rawAssignments.length > 0 ? (
+          <ScheduleMatrixGrid
+            assignments={rawAssignments as MatrixAssignment[]}
+            rooms={rooms}
+            baseEnrollUrl="/receptionist/enrollment/new"
+          />
+        ) : (
+          <div className="rounded-[2rem] border border-border bg-card p-10 text-center text-muted-foreground shadow-sm">
+            No scheduled classes available yet.
+          </div>
+        )
       )}
 
-      {activeTab === 'quick-finder' && rawAssignments.length > 0 && (
-        <QuickSeatFinder
-          assignments={rawAssignments}
-          enrollBasePath="/receptionist/enrollment/new"
-          title="Receptionist Seat Finder & Intake"
-          description="Find open chairs and class times instantly during student visits or inquiries"
-        />
+      {activeTab === 'quick-finder' && (
+        rawAssignments.length > 0 ? (
+          <QuickSeatFinder
+            assignments={rawAssignments}
+            enrollBasePath="/receptionist/enrollment/new"
+            title="Receptionist Seat Finder & Intake"
+            description="Find open chairs and class times instantly during student visits or inquiries"
+          />
+        ) : (
+          <div className="rounded-[2rem] border border-border bg-card p-10 text-center text-muted-foreground shadow-sm">
+            No classes available to search seats.
+          </div>
+        )
       )}
 
-      {activeTab === 'forecast' && rawAssignments.length > 0 && (
-        <VacancyForecastPanel assignments={rawAssignments} />
+      {activeTab === 'forecast' && (
+        rawAssignments.length > 0 ? (
+          <VacancyForecastPanel assignments={rawAssignments} enrollBasePath="/receptionist/enrollment/new" />
+        ) : (
+          <div className="rounded-[2rem] border border-border bg-card p-10 text-center text-muted-foreground shadow-sm">
+            No vacancy forecast data available yet.
+          </div>
+        )
       )}
 
       {activeTab === 'rooms' && (
@@ -266,7 +284,10 @@ export function ReceptionistSchedulePanel({ roomGroups, rawAssignments = [], roo
             ) : (
               filteredRooms.map((room) => {
                 const roomOpen = openRooms.includes(room.roomName)
-                const occupancyPercent = Math.round((room.totalEnrolled / room.roomCapacity) * 100)
+                const totalRoomCapacity = room.roomCapacity * Math.max(1, room.timings.length)
+                const occupancyPercent = totalRoomCapacity > 0
+                  ? Math.min(100, Math.round((room.totalEnrolled / totalRoomCapacity) * 100))
+                  : 0
 
                 return (
                   <article key={room.roomName} className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-sm">

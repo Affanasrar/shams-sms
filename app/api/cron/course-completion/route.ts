@@ -1,17 +1,15 @@
 // app/api/cron/course-completion/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { sendTextbeeSms } from '@/lib/textbee'
+import { sendSmartMessage } from '@/lib/messaging'
 import { logAudit } from '@/lib/audit'
 
 export async function GET(request: NextRequest) {
- // Verify CRON_SECRET for production security
+ // Fail-closed: Verify CRON_SECRET is configured and matches
  const cronSecret = process.env.CRON_SECRET
- if (cronSecret) {
  const authHeader = request.headers.get('Authorization')
- if (authHeader !== `Bearer ${cronSecret}`) {
+ if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
- }
  }
 
  try {
@@ -68,16 +66,12 @@ export async function GET(request: NextRequest) {
  },
  })
 
- // Send SMS notification
+ // Send smart WhatsApp/SMS notification
  if (enrollment.student.phone && enrollment.student.smsReminderEnabled) {
  const message = `Dear ${enrollment.student.name}, your ${enrollment.courseOnSlot.course.name} course at Shams Commercial Institute has been completed. Please contact the institute if you wish to extend your course duration.`
  
- const smsResponse = await sendTextbeeSms(enrollment.student.phone, message)
- 
- const validStatuses = ['PENDING', 'SENT', 'DELIVERED', 'FAILED'] as const
- const finalStatus = smsResponse.success
- ? (smsResponse.status && validStatuses.includes(smsResponse.status) ? smsResponse.status : 'SENT')
- : 'FAILED'
+ const smsResponse = await sendSmartMessage(enrollment.student.phone, message, 'SMART')
+ const finalStatus = smsResponse.success ? 'SENT' : 'FAILED'
 
  await prisma.smsMessage.create({
  data: {
@@ -86,7 +80,7 @@ export async function GET(request: NextRequest) {
  message,
  direction: 'OUTBOUND',
  status: finalStatus,
- textbeeId: smsResponse.textbeeId || null,
+ textbeeId: smsResponse.channelUsed === 'WHATSAPP' ? null : (smsResponse.id || null),
  errorMsg: smsResponse.error || null,
  sentAt: smsResponse.success ? new Date() : null,
  },

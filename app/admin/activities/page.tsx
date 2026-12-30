@@ -2,10 +2,13 @@
 import prisma from '@/lib/prisma'
 import ActivitiesClient from './activities-client'
 
+export const dynamic = 'force-dynamic'
+
 export default async function ActivitiesPage() {
- // Fetch all audit logs across the whole database
+ // Fetch bounded recent audit logs (latest 500) to avoid unbounded full-table loads
  const auditLogs = await prisma.auditLog.findMany({
  orderBy: { createdAt: 'desc' },
+ take: 500,
  })
 
  // Format details safely

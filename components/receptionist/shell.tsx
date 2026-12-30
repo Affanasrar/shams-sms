@@ -31,13 +31,26 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
  const pathname = usePathname()
  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
+ const isNavItemActive = (href: string) => {
+ if (pathname === href) return true
+ if (href === '/receptionist') return false
+ // Avoid highlighting parent list routes when on their /new creation page
+ if (href === '/receptionist/students' && pathname === '/receptionist/students/new') return false
+ if (href === '/receptionist/enrollment' && pathname === '/receptionist/enrollment/new') return false
+ return pathname.startsWith(`${href}/`)
+ }
+
  const currentRouteLabel = useMemo(() => {
- const activeItem = navItems.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+ // Match most specific route first (longest href) so /receptionist doesn't shadow subpages
+ const sorted = [...navItems].sort((a, b) => b.href.length - a.href.length)
+ const activeItem = sorted.find((item) =>
+ pathname === item.href || (item.href !== '/receptionist' && pathname.startsWith(`${item.href}/`))
+ )
  return activeItem?.label || 'Dashboard'
  }, [pathname])
 
  return (
- <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(14,165,233,0.14),transparent_30%),linear-gradient(180deg,#f8fafc_0%,#eff6ff_100%)] text-foreground">
+ <div className="min-h-screen bg-background text-foreground">
  <aside className="fixed left-0 top-0 z-30 hidden h-screen w-80 flex-col border-r border-border/80 bg-slate-950 text-slate-100 shadow-[16px_0_40px_-28px_rgba(2,6,23,0.9)] backdrop-blur-xl xl:flex">
  <div className="border-b border-white/10 p-6">
  <div className="flex items-start justify-between gap-4">
@@ -66,7 +79,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
 
  <nav className="scrollbar-hide flex-1 space-y-2 overflow-y-auto px-4 py-4" aria-label="Receptionist navigation">
  {navItems.map((item) => {
- const isActive = pathname === item.href || (item.href !== '/receptionist' && pathname.startsWith(`${item.href}/`))
+ const isActive = isNavItemActive(item.href)
  return (
  <Link
  key={item.href}
@@ -83,7 +96,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
  </span>
  <span className="min-w-0 flex-1">
  <span className="block font-semibold">{item.label}</span>
- <span className={`block text-xs ${isActive ? 'text-muted-foreground' : 'text-muted-foreground'}`}>{item.description}</span>
+ <span className="block text-xs text-muted-foreground">{item.description}</span>
  </span>
  {isActive && <BadgeCheck size={16} className="text-cyan-600" />}
  </Link>
@@ -93,7 +106,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
 
  <div className="border-t border-white/10 p-4">
  <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-card/5 p-3">
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  <div className="min-w-0">
  <p className="truncate text-sm font-medium text-white">Receptionist</p>
  <p className="truncate text-xs text-muted-foreground">Account access</p>
@@ -120,7 +133,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
  <p className="text-sm font-semibold text-foreground">{currentRouteLabel}</p>
  </div>
  </div>
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  </div>
  </header>
 
@@ -161,7 +174,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
 
  <nav className="space-y-2 px-3 pb-4" aria-label="Mobile receptionist navigation">
  {navItems.map((item) => {
- const isActive = pathname === item.href || (item.href !== '/receptionist' && pathname.startsWith(`${item.href}/`))
+ const isActive = isNavItemActive(item.href)
  return (
  <Link
  key={item.href}
@@ -186,7 +199,7 @@ export default function ReceptionistShell({ children }: { children: ReactNode })
 
  <div className="border-t border-border p-4">
  <div className="flex items-center gap-3 rounded-3xl border border-border p-3">
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  <div>
  <p className="text-sm font-medium text-foreground">Receptionist</p>
  <p className="text-xs text-muted-foreground">Account access</p>

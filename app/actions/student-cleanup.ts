@@ -4,9 +4,15 @@
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { serializeDecimals } from '@/lib/serialize-decimals'
+import { verifyRoles } from '@/lib/auth-guard'
+import { logAudit } from '@/lib/audit'
 
 // Search for student by ID and get their fees and transactions
 export async function searchStudentFees(studentId: string) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  try {
  console.log(`🔍 Searching for student with ID: ${studentId}`)
 
@@ -55,12 +61,12 @@ export async function searchStudentFees(studentId: string) {
  }
  }
 
- // Calculate summary statistics
+ // Calculate summary statistics (use finalAmount so discounts are respected)
  const totalFees = student.fees.length
  const totalTransactions = student.fees.reduce((sum, fee) => sum + fee.transactions.length, 0)
- const totalAmount = student.fees.reduce((sum, fee) => sum + Number(fee.amount), 0)
+ const totalAmount = student.fees.reduce((sum, fee) => sum + Number(fee.finalAmount), 0)
  const totalPaid = student.fees.reduce((sum, fee) => sum + Number(fee.paidAmount), 0)
- const totalOutstanding = totalAmount - totalPaid
+ const totalOutstanding = Math.max(0, totalAmount - totalPaid)
 
  console.log(`✅ Found student: ${student.name} (${student.studentId})`)
  console.log(`📊 Fees: ${totalFees}, Transactions: ${totalTransactions}, Outstanding: PKR ${totalOutstanding}`)
@@ -98,6 +104,10 @@ export async function searchStudentFees(studentId: string) {
 
 // Delete all fees and transactions for a student
 export async function deleteStudentFees(studentId: string) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  try {
  console.log(`🗑️ Starting deletion process for student ID: ${studentId}`)
 
@@ -132,6 +142,19 @@ export async function deleteStudentFees(studentId: string) {
  })
 
  // Revalidate paths that might show this data
+ await logAudit({
+ action: 'STUDENT_FEES_DELETED',
+ entity: 'Student',
+ entityId: studentData.student.id,
+ userId: authCheck.user.id,
+ details: {
+ studentId,
+ studentName: studentData.student.name,
+ deletedTransactions: studentData.summary.totalTransactions,
+ deletedFees: studentData.summary.totalFees
+ }
+ })
+
  revalidatePath('/admin/students')
  revalidatePath('/admin/fees')
 
@@ -155,16 +178,34 @@ export async function deleteStudentFees(studentId: string) {
 
 // Delete a specific fee and its related transactions
 export async function deleteSingleFee(feeId: string) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  try {
  console.log(`🗑️ Deleting fee ${feeId} and its transactions`)
 
- // remove transactions first
- const deletedTransactions = await prisma.transaction.deleteMany({
+ // Delete transactions and fee atomically inside a transaction
+ const { deletedFee, deletedTransactions } = await prisma.$transaction(async (tx) => {
+ const txDel = await tx.transaction.deleteMany({
  where: { feeId }
  })
-
- const deletedFee = await prisma.fee.delete({
+ const feeDel = await tx.fee.delete({
  where: { id: feeId }
+ })
+ return { deletedFee: feeDel, deletedTransactions: txDel }
+ })
+
+ await logAudit({
+ action: 'FEE_DELETED',
+ entity: 'Fee',
+ entityId: feeId,
+ userId: authCheck.user.id,
+ details: {
+ studentId: deletedFee.studentId,
+ finalAmount: Number(deletedFee.finalAmount),
+ deletedTransactions: deletedTransactions.count
+ }
  })
 
  // revalidate relevant paths (student page, fees list)
@@ -187,6 +228,10 @@ export async function deleteSingleFee(feeId: string) {
 
 // Server action wrapper for useActionState
 export async function searchStudentAction(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const studentId = formData.get('studentId') as string
 
  if (!studentId || studentId.trim() === '') {
@@ -200,6 +245,10 @@ export async function searchStudentAction(prevState: any, formData: FormData) {
 }
 
 export async function deleteStudentFeesAction(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const studentId = formData.get('studentId') as string
 
  if (!studentId || studentId.trim() === '') {
@@ -214,6 +263,10 @@ export async function deleteStudentFeesAction(prevState: any, formData: FormData
 
 // Delete single fee and its transactions
 export async function deleteSingleFeeAction(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const feeId = formData.get('feeId') as string
 
  if (!feeId || feeId.trim() === '') {

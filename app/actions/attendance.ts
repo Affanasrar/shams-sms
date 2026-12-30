@@ -3,15 +3,22 @@
 
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { verifyRoles } from '@/lib/auth-guard'
 
 // 👇 FIX: Added 'prevState: any' as the first argument
 export async function submitAttendance(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['TEACHER', 'ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
+
+ // Never trust client-supplied teacherId — derive actor from authenticated session
+ const actorId = authCheck.user.id
  const classId = formData.get('classId') as string
  const dateStr = formData.get('date') as string
- const teacherId = formData.get('teacherId') as string
 
  // Validation: Check required fields
- if (!classId || !dateStr || !teacherId) {
+ if (!classId || !dateStr) {
  return { success: false, error: "Missing required fields." }
  }
 
@@ -35,13 +42,17 @@ export async function submitAttendance(prevState: any, formData: FormData) {
  }
 
  try {
- // Permission Check: Verify teacher has access to this class
+ // Permission Check: Verify teacher has access to this class (admins allowed to override)
  const courseOnSlot = await prisma.courseOnSlot.findUnique({
  where: { id: classId },
  select: { teacherId: true }
  })
 
- if (!courseOnSlot || courseOnSlot.teacherId !== teacherId) {
+ if (!courseOnSlot) {
+ return { success: false, error: "Class not found." }
+ }
+
+ if (authCheck.user.role === 'TEACHER' && courseOnSlot.teacherId !== actorId) {
  return { success: false, error: "Unauthorized access." }
  }
 
@@ -77,7 +88,7 @@ export async function submitAttendance(prevState: any, formData: FormData) {
  // Update if exists
  update: {
  status: entry.status,
- markedById: teacherId
+ markedById: actorId
  },
  // Create if doesn't exist
  create: {
@@ -85,7 +96,7 @@ export async function submitAttendance(prevState: any, formData: FormData) {
  status: entry.status,
  studentId: entry.studentId,
  courseOnSlotId: classId,
- markedById: teacherId
+ markedById: actorId
  }
  })
  )

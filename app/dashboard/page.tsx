@@ -1,5 +1,5 @@
 // app/dashboard/page.tsx
-import { auth, currentUser } from '@clerk/nextjs/server'
+import { auth } from '@clerk/nextjs/server'
 import prisma from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 
@@ -28,6 +28,8 @@ export default async function DashboardGateway() {
  // 2. Redirect based on Role
  if (dbUser.role === 'ADMIN') {
  redirect('/admin')
+ } else if (dbUser.role === 'RECEPTIONIST') {
+ redirect('/receptionist')
  } else {
  redirect('/teacher')
  }

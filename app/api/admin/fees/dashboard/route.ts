@@ -165,11 +165,14 @@ export async function GET(request: NextRequest) {
  studentFee.dueDate = fee.dueDate.toISOString().split('T')[0]
  }
 
- // Determine status
- if (studentFee.pendingAmount === 0) {
+ // Determine status (handle overpaid/zero pending safely as PAID)
+ if (studentFee.pendingAmount <= 0) {
+ studentFee.pendingAmount = 0
  studentFee.status = 'PAID'
  } else if (studentFee.paidAmount > 0) {
  studentFee.status = 'PARTIAL'
+ } else {
+ studentFee.status = 'UNPAID'
  }
 
  // Set last payment date

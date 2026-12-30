@@ -1,16 +1,11 @@
 // app/teacher/attendance/page.tsx
-import { auth } from "@clerk/nextjs/server"
 import prisma from "@/lib/prisma"
 import { Clock, MapPin, ArrowRight, CheckSquare, ArrowLeft } from "lucide-react"
 import Link from "next/link"
-import { redirect } from "next/navigation"
+import { requireTeacherRole } from "@/lib/auth-utils"
 
 export default async function AttendanceSelectionPage() {
- const { userId } = await auth()
- if (!userId) redirect("/sign-in")
-
- const user = await prisma.user.findFirst({ where: { clerkId: userId } })
- if (!user) redirect("/")
+ const user = await requireTeacherRole()
 
  // Fetch classes assigned to this teacher
  const classes = await prisma.courseOnSlot.findMany({
@@ -18,7 +13,7 @@ export default async function AttendanceSelectionPage() {
  include: {
  course: true,
  slot: { include: { room: true } },
- _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } }
+ _count: { select: { enrollments: { where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } } } } }
  }
  })
 

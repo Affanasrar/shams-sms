@@ -41,7 +41,7 @@ export function DynamicBreadcrumbs() {
  const segments: BreadcrumbSegment[] = [{ label: "Dashboard", href: "/admin" }]
  const pathParts = pathname.split("/").filter(Boolean)
 
- let currentPath = ""
+ let currentPath = pathParts[0] ? `/${pathParts[0]}` : ""
  for (let i = 1; i < pathParts.length; i++) {
  currentPath += `/${pathParts[i]}`
  const label = ROUTE_LABELS[pathParts[i]] || pathParts[i].charAt(0).toUpperCase() + pathParts[i].slice(1)

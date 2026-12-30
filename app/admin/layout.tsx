@@ -2,6 +2,7 @@
 import { requireAdminRole } from "@/lib/auth-utils"
 import { CollapsibleSidebar } from "@/components/ui/collapsible-sidebar"
 import { DynamicBreadcrumbs } from "@/components/ui/dynamic-breadcrumbs"
+import DynamicAdminCommandPalette from "@/components/ui/dynamic-client-providers"
 import AdminLayoutClient from "./layout-client"
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -10,12 +11,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  await requireAdminRole()
 
  return (
- <div className="flex min-h-screen" style={{ backgroundColor: '#f0f4f8' }}>
+ <div className="flex min-h-screen bg-background">
  <CollapsibleSidebar />
  <AdminLayoutClient>
  <DynamicBreadcrumbs />
  {children}
  </AdminLayoutClient>
+ <DynamicAdminCommandPalette />
  </div>
  )
 }

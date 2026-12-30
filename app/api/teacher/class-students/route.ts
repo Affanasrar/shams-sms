@@ -1,7 +1,7 @@
 // app/api/teacher/class-students/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { auth } from '@clerk/nextjs/server'
+import { verifyRoles } from '@/lib/auth-guard'
 
 export async function GET(request: NextRequest) {
  try {
@@ -12,22 +12,20 @@ export async function GET(request: NextRequest) {
  return NextResponse.json({ error: 'Missing classId' }, { status: 400 })
  }
 
- // Optional: enforce teacher ownership via Clerk auth
- const { userId } = await auth()
- if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+ // Enforce TEACHER or ADMIN role
+ const authCheck = await verifyRoles(['TEACHER', 'ADMIN'])
+ if (!authCheck.authorized) {
+ return NextResponse.json({ error: authCheck.error }, { status: authCheck.status })
+ }
 
- // Find the teacher in DB
- const teacher = await prisma.user.findFirst({ where: { clerkId: userId } })
- if (!teacher) return NextResponse.json({ error: 'Teacher not found' }, { status: 404 })
-
- // Ensure the class belongs to this teacher
+ // Ensure the class exists and (for teachers) belongs strictly to this teacher
  const classData = await prisma.courseOnSlot.findUnique({
  where: { id: classId },
  include: {
  course: true,
  slot: { include: { room: true } },
  enrollments: {
- where: { status: 'ACTIVE' },
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } },
  include: { student: true },
  orderBy: { student: { name: 'asc' } }
  },
@@ -36,7 +34,7 @@ export async function GET(request: NextRequest) {
  })
 
  if (!classData) return NextResponse.json({ error: 'Class not found' }, { status: 404 })
- if (classData.teacherId && classData.teacherId !== teacher.id) {
+ if (authCheck.user.role === 'TEACHER' && classData.teacherId !== authCheck.user.id) {
  return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
  }
 

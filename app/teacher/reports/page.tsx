@@ -1,22 +1,15 @@
 // app/teacher/reports/page.tsx
-import { auth, currentUser } from '@clerk/nextjs/server'
 import prisma from '@/lib/prisma'
-import { redirect } from 'next/navigation'
 import { ReportGenerator } from './report-generator'
 import { PageLayout } from '@/components/ui'
+import { requireTeacherRole } from '@/lib/auth-utils'
 
 export default async function TeacherReportsPage() {
- const { userId } = await auth()
- const user = await currentUser()
- if (!userId || !user) redirect('/sign-in')
-
- const email = user.emailAddresses?.[0]?.emailAddress
- const dbUser = await prisma.user.findFirst({ where: { clerkId: userId } })
- if (!dbUser) redirect('/')
+ const dbUser = await requireTeacherRole()
 
  const myClasses = await prisma.courseOnSlot.findMany({
  where: { teacherId: dbUser.id },
- include: { course: true, slot: { include: { room: true } }, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } },
+ include: { course: true, slot: { include: { room: true } }, _count: { select: { enrollments: { where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } } } } } },
  orderBy: { slot: { startTime: 'asc' } }
  })
 

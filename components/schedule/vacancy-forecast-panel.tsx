@@ -36,6 +36,7 @@ export interface VacancyStudentItem {
 }
 
 interface VacancyForecastPanelProps {
+  enrollBasePath?: string
   assignments: Array<{
     id: string
     course: { name: string; durationMonths: number }
@@ -63,53 +64,60 @@ interface VacancyForecastPanelProps {
   }>
 }
 
-export function VacancyForecastPanel({ assignments }: VacancyForecastPanelProps) {
+function computeUpcomingVacancies(
+  assignments: VacancyForecastPanelProps['assignments']
+): VacancyStudentItem[] {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const items: VacancyStudentItem[] = []
+
+  for (const assignment of assignments) {
+    const { course, slot, teacher, enrollments } = assignment
+    const teacherName = teacher?.firstName
+      ? `${teacher.firstName} ${teacher.lastName || ''}`.trim()
+      : 'TBD'
+
+    for (const enrollment of enrollments) {
+      if (!enrollment.endDate) continue
+      const end = new Date(enrollment.endDate)
+      if (isNaN(end.getTime()) || end < today) continue
+
+      const diffTime = end.getTime() - today.getTime()
+      const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+
+      items.push({
+        enrollmentId: enrollment.id,
+        studentId: enrollment.student.id,
+        studentName: enrollment.student.name,
+        fatherName: enrollment.student.fatherName,
+        phone: enrollment.student.phone,
+        courseName: course.name,
+        courseDurationMonths: course.durationMonths,
+        slotId: slot.id,
+        days: slot.days,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        roomName: slot.room.name,
+        roomCapacity: slot.room.capacity,
+        teacherName,
+        joiningDate: enrollment.joiningDate || today,
+        endDate: end,
+        daysRemaining
+      })
+    }
+  }
+
+  return items.sort((a, b) => a.daysRemaining - b.daysRemaining)
+}
+
+export function VacancyForecastPanel({ assignments, enrollBasePath = '/admin/enrollment/new' }: VacancyForecastPanelProps) {
   const [timeHorizon, setTimeHorizon] = useState<'7' | '14' | '30' | '60' | 'ALL'>('30')
 
   // Extract all future graduating students
-  const upcomingVacancies = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const items: VacancyStudentItem[] = []
-
-    assignments.forEach((assignment) => {
-      const { course, slot, teacher, enrollments } = assignment
-      const teacherName = teacher?.firstName
-        ? `${teacher.firstName} ${teacher.lastName || ''}`.trim()
-        : 'TBD'
-
-      enrollments.forEach((enrollment) => {
-        if (!enrollment.endDate) return
-        const end = new Date(enrollment.endDate)
-        if (isNaN(end.getTime()) || end < today) return
-
-        const diffTime = end.getTime() - today.getTime()
-        const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-
-        items.push({
-          enrollmentId: enrollment.id,
-          studentId: enrollment.student.id,
-          studentName: enrollment.student.name,
-          fatherName: enrollment.student.fatherName,
-          phone: enrollment.student.phone,
-          courseName: course.name,
-          courseDurationMonths: course.durationMonths,
-          slotId: slot.id,
-          days: slot.days,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          roomName: slot.room.name,
-          roomCapacity: slot.room.capacity,
-          teacherName,
-          joiningDate: enrollment.joiningDate || today,
-          endDate: end,
-          daysRemaining
-        })
-      })
-    })
-
-    return items.sort((a, b) => a.daysRemaining - b.daysRemaining)
-  }, [assignments])
+  const upcomingVacancies = useMemo(
+    () => computeUpcomingVacancies(assignments),
+    [assignments]
+  )
 
   // Filter based on selected time horizon
   const filteredItems = useMemo(() => {
@@ -282,7 +290,7 @@ export function VacancyForecastPanel({ assignments }: VacancyForecastPanelProps)
                     {/* Action */}
                     <td className="p-4 align-middle text-right">
                       <Link
-                        href={`/admin/enrollment/new`}
+                        href={enrollBasePath}
                         className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition dark:bg-slate-100 dark:text-slate-900"
                       >
                         Reserve Seat

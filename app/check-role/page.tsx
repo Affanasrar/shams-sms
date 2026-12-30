@@ -19,19 +19,12 @@ export default async function CheckRolePage() {
  // 2. SELF-HEALING: If user is missing in DB, create them now!
  // This solves the issue where the Webhook failed or hasn't run yet.
  if (!dbUser) {
- const email = user.emailAddresses[0].emailAddress
- const name = `${user.firstName || ''} ${user.lastName || ''}`.trim() || "Teacher"
- 
- console.log(`🛠️ Auto-Creating User in DB: ${email}`)
+ const email = user.emailAddresses[0]?.emailAddress ?? ""
+ if (!email) {
+ return <div>Account email not found. Contact Admin.</div>
+ }
 
- // By default, we assume anyone YOU manually created in Clerk is a TEACHER
- // (Unless it's you, the Super Admin)
- const lowerEmail = email.toLowerCase()
- const role = lowerEmail.includes("admin")
- ? "ADMIN"
- : lowerEmail.includes("reception")
- ? "RECEPTIONIST"
- : "TEACHER"
+ console.log(`🛠️ Auto-Creating User in DB: ${email}`)
 
  dbUser = await prisma.user.create({
  data: {
@@ -39,7 +32,7 @@ export default async function CheckRolePage() {
  email: email,
  firstName: user.firstName || "New",
  lastName: user.lastName || "Teacher",
- role: role as "ADMIN" | "TEACHER" | "RECEPTIONIST"
+ role: "TEACHER"
  }
  })
  }

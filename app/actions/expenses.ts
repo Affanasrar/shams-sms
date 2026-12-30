@@ -4,8 +4,13 @@
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { logAudit } from '@/lib/audit'
+import { requireRole, verifyRoles } from '@/lib/auth-guard'
 
 export async function createExpense(prevState: unknown, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const title = formData.get('title') as string
  const amountRaw = formData.get('amount') as string
  const category = formData.get('category') as string
@@ -29,6 +34,7 @@ export async function createExpense(prevState: unknown, formData: FormData) {
  category: category as any,
  date: dateRaw ? new Date(dateRaw) : new Date(),
  description: description || null,
+ createdById: authCheck.user.id,
  },
  })
 
@@ -36,6 +42,7 @@ export async function createExpense(prevState: unknown, formData: FormData) {
  action: 'EXPENSE_CREATED',
  entity: 'Expense',
  entityId: expense.id,
+ userId: authCheck.user.id,
  details: { title, amount, category },
  })
 
@@ -48,6 +55,10 @@ export async function createExpense(prevState: unknown, formData: FormData) {
 }
 
 export async function deleteExpense(formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const expenseId = formData.get('expenseId') as string
 
  if (!expenseId) {
@@ -82,6 +93,7 @@ export async function getExpenses(options?: {
  year?: number
  category?: string
 }) {
+ await requireRole(['ADMIN'])
  const { month, year, category } = options ?? {}
 
  const now = new Date()
@@ -111,6 +123,7 @@ export async function getExpenses(options?: {
 }
 
 export async function getExpenseSummary(month?: number, year?: number) {
+ await requireRole(['ADMIN'])
  const now = new Date()
  const targetMonth = month ?? now.getMonth()
  const targetYear = year ?? now.getFullYear()
@@ -150,12 +163,16 @@ export async function getExpenseSummary(month?: number, year?: number) {
  const totalPrevExpenses = prevExpenses.reduce((sum, e) => sum + Number(e.amount), 0)
  const totalIncome = currentIncome.reduce((sum, t) => sum + Number(t.amount), 0)
 
- // Monthly trend (last 6 months)
- const monthlyTrend: { month: string; expenses: number; income: number }[] = []
- for (let i = 5; i >= 0; i--) {
+ // Monthly trend (last 6 months) — parallelized instead of 12 sequential queries
+ const monthRanges = Array.from({ length: 6 }, (_, idx) => {
+ const i = 5 - idx
  const m = new Date(targetYear, targetMonth - i, 1)
  const mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999)
+ return { m, mEnd }
+ })
 
+ const monthlyTrend = await Promise.all(
+ monthRanges.map(async ({ m, mEnd }) => {
  const [monthExpenses, monthIncome] = await Promise.all([
  prisma.expense.aggregate({
  where: { date: { gte: m, lte: mEnd } },
@@ -167,12 +184,13 @@ export async function getExpenseSummary(month?: number, year?: number) {
  }),
  ])
 
- monthlyTrend.push({
+ return {
  month: m.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
  expenses: Number(monthExpenses._sum.amount ?? 0),
  income: Number(monthIncome._sum.amount ?? 0),
- })
  }
+ })
+ )
 
  return {
  totalExpenses,

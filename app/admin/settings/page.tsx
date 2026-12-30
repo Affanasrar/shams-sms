@@ -30,10 +30,41 @@ export default async function SettingsPage() {
  orderBy: { firstName: 'asc' }
  })
 
- // Fetch report formats
- const reportFormats = await prisma.reportFormat.findMany({
+ // Fetch report formats and fee histories in parallel
+ const [reportFormats, rawFeeHistory] = await Promise.all([
+ prisma.reportFormat.findMany({
  orderBy: { reportType: 'asc' }
+ }),
+ prisma.courseFeeHistory.findMany({
+ include: {
+ changedBy: {
+ select: { firstName: true, lastName: true }
+ }
+ },
+ orderBy: { changedAt: 'desc' }
  })
+ ])
+
+ const feeHistoriesByCourse: Record<string, Array<{
+ id: string
+ oldFee: number
+ newFee: number
+ changedAt: string
+ changedBy: { firstName: string | null; lastName: string | null }
+ }>> = {}
+
+ for (const entry of rawFeeHistory) {
+ if (!feeHistoriesByCourse[entry.courseId]) {
+ feeHistoriesByCourse[entry.courseId] = []
+ }
+ feeHistoriesByCourse[entry.courseId].push({
+ id: entry.id,
+ oldFee: Number(entry.oldFee),
+ newFee: Number(entry.newFee),
+ changedAt: entry.changedAt.toISOString(),
+ changedBy: entry.changedBy
+ })
+ }
 
  return (
  <PageLayout>
@@ -48,8 +79,14 @@ export default async function SettingsPage() {
  {/* WhatsApp & SMS Gateway Manager */}
  <WhatsAppConfig />
 
- {/* Pass 'teachers' to the form */}
- <SettingsForms rooms={rooms} courses={courses} slots={slots} teachers={teachers} />
+ {/* Pass 'teachers' and pre-fetched 'feeHistoriesByCourse' to the form */}
+ <SettingsForms
+ rooms={rooms}
+ courses={courses}
+ slots={slots}
+ teachers={teachers}
+ feeHistoriesByCourse={feeHistoriesByCourse}
+ />
 
  {/* Report Format Configuration */}
  <ReportFormatConfig formats={reportFormats} />

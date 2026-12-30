@@ -49,6 +49,13 @@ export const OnboardingSchema = z.object({
             message: "Discount amount must be greater than 0.",
           });
         }
+        if (data.discountType === "PERCENTAGE" && data.discountAmount !== undefined && data.discountAmount > 100) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["discountAmount"],
+            message: "Percentage discount cannot exceed 100%.",
+          });
+        }
         if (!data.discountDuration) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

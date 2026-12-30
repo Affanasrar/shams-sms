@@ -1,10 +1,11 @@
 // app/admin/settings/settings-forms.tsx
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useEffect } from 'react'
 import React from 'react'
+import { useRouter } from 'next/navigation'
 import { createRoom, createCourse, createSlot, assignCourseToSlot } from '@/app/actions/settings'
-import { updateCourseFee, getCourseFeeHistory } from '@/app/actions/course-fees'
+import { updateCourseFee } from '@/app/actions/course-fees'
 import { 
  Building2, 
  BookOpen, 
@@ -27,15 +28,24 @@ type ActionState = {
 
 const initialState: ActionState = { success: false }
 
+type FeeHistoryEntry = {
+ id: string
+ oldFee: number
+ newFee: number
+ changedAt: string
+ changedBy: { firstName: string | null; lastName: string | null }
+}
+
 type Props = {
  rooms: any[]
  courses: any[]
  slots: any[]
  teachers: any[]
+ feeHistoriesByCourse?: Record<string, FeeHistoryEntry[]>
 }
 
 // --- Main Component ---
-export function SettingsForms({ rooms, courses, slots, teachers }: Props) {
+export function SettingsForms({ rooms, courses, slots, teachers, feeHistoriesByCourse = {} }: Props) {
  const [roomState, roomAction, roomPending] = useActionState<ActionState, FormData>(createRoom, initialState)
  const [courseState, courseAction, coursePending] = useActionState<ActionState, FormData>(createCourse, initialState)
  const [slotState, slotAction, slotPending] = useActionState<ActionState, FormData>(createSlot, initialState)
@@ -136,7 +146,7 @@ export function SettingsForms({ rooms, courses, slots, teachers }: Props) {
  <p className="text-muted-foreground leading-relaxed">
  This is the final step. Link a Course to a Time Slot and assign a Teacher to create a live class available for enrollment.
  </p>
- <div className="text-xs bg-blue-50 dark:bg-blue-950/400/20 text-blue-300 px-3 py-1 rounded-full w-fit">
+ <div className="text-xs bg-blue-500/20 text-blue-300 px-3 py-1 rounded-full w-fit">
  Step 4 of 4
  </div>
  </div>
@@ -175,7 +185,7 @@ export function SettingsForms({ rooms, courses, slots, teachers }: Props) {
 
  <button 
  disabled={linkPending} 
- className="w-full bg-blue-600 hover:bg-blue-50 dark:bg-blue-950/400 text-white font-bold py-3 rounded-lg transition-all shadow-lg hover:shadow-blue-500/30 flex justify-center items-center gap-2"
+ className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg hover:shadow-blue-500/30 flex justify-center items-center gap-2"
  >
  {linkPending ? 'Processing...' : (
  <>
@@ -185,12 +195,12 @@ export function SettingsForms({ rooms, courses, slots, teachers }: Props) {
  </button>
  
  {linkState?.message && (
- <div className="bg-green-50 dark:bg-green-950/400/20 border border-green-500/50 text-green-200 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+ <div className="bg-green-500/20 border border-green-500/50 text-green-200 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
  <CheckCircle2 size={16} /> {linkState.message}
  </div>
  )}
  {linkState?.error && (
- <div className="bg-red-50 dark:bg-red-950/400/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+ <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
  <AlertCircle size={16} /> {linkState.error}
  </div>
  )}
@@ -234,7 +244,7 @@ export function SettingsForms({ rooms, courses, slots, teachers }: Props) {
  >
  <div className="space-y-4">
  {courses.map(course => (
- <CourseFeeHistory key={course.id} course={course} />
+ <CourseFeeHistory key={course.id} course={course} history={feeHistoriesByCourse[course.id] || []} />
  ))}
  </div>
  </FormCard>
@@ -293,7 +303,14 @@ function SelectGroup({ label, children }: { label: string, children: React.React
 // --- Course Fee Management Components ---
 
 function CourseFeeUpdater({ course }: { course: any }) {
+ const router = useRouter()
  const [feeState, feeAction, feePending] = useActionState<ActionState, FormData>(updateCourseFee, initialState)
+
+ useEffect(() => {
+ if (feeState?.success) {
+ router.refresh()
+ }
+ }, [feeState, router])
 
  return (
  <div className="border border-border rounded-lg p-4 bg-card ">
@@ -310,6 +327,7 @@ function CourseFeeUpdater({ course }: { course: any }) {
  placeholder="New fee"
  min="0"
  step="0.01"
+ required
  className="flex-1 px-3 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
  />
  <button
@@ -330,44 +348,21 @@ function CourseFeeUpdater({ course }: { course: any }) {
  )
 }
 
-function CourseFeeHistory({ course }: { course: any }) {
- const [history, setHistory] = React.useState<any[]>([])
- const [loading, setLoading] = React.useState(false)
-
- React.useEffect(() => {
- const fetchHistory = async () => {
- setLoading(true)
- try {
- const response = await fetch(`/api/admin/course-fee-history/${course.id}`)
- if (response.ok) {
- const data = await response.json()
- setHistory(data)
- }
- } catch (error) {
- console.error('Failed to fetch fee history:', error)
- }
- setLoading(false)
- }
-
- fetchHistory()
- }, [course.id])
-
+function CourseFeeHistory({ course, history }: { course: any; history: FeeHistoryEntry[] }) {
  return (
  <div className="border border-border rounded-lg p-4 bg-card ">
  <h5 className="font-semibold text-foreground mb-3">{course.name}</h5>
  
- {loading ? (
- <div className="text-sm text-muted-foreground ">Loading history...</div>
- ) : history.length === 0 ? (
+ {history.length === 0 ? (
  <div className="text-sm text-muted-foreground ">No fee changes yet</div>
  ) : (
  <div className="space-y-2 max-h-40 overflow-y-auto">
- {history.map((change: any) => (
+ {history.map((change) => (
  <div key={change.id} className="text-xs bg-muted border border-gray-100 p-2 rounded">
  <div className="flex justify-between">
  <span className="text-foreground ">PKR {Number(change.oldFee).toLocaleString()} → PKR {Number(change.newFee).toLocaleString()}</span>
  <span className="text-muted-foreground ">
- {new Date(change.changedAt).toLocaleDateString()}
+ {new Date(change.changedAt).toLocaleDateString('en-US', { timeZone: 'Asia/Karachi' })}
  </span>
  </div>
  <div className="text-muted-foreground mt-1">

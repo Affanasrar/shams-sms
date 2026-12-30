@@ -1,8 +1,8 @@
 // app/admin/schedule/settings/schedule-settings-client.tsx
 'use client'
 
-import { useState } from 'react'
-import { useActionState } from 'react'
+import { useState, useActionState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Settings,
   Building2,
@@ -89,7 +89,9 @@ export function ScheduleSettingsClient({
   slots,
   teachers
 }: Props) {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<'rooms' | 'courses' | 'slots' | 'assignments'>('rooms')
+  const [assignmentDeleteError, setAssignmentDeleteError] = useState<string | null>(null)
 
   // Action states for creation
   const [createRoomState, createRoomAction, createRoomPending] = useActionState<ActionState, FormData>(createRoom, initialState)
@@ -132,22 +134,39 @@ export function ScheduleSettingsClient({
   )
 
   const handleDeleteAssignment = async (formData: FormData) => {
+    setAssignmentDeleteError(null)
     try {
       await deleteAssignmentForm(formData)
-      window.location.reload()
+      router.refresh()
     } catch (error) {
-      alert('Failed to delete assignment: ' + error)
+      setAssignmentDeleteError(error instanceof Error ? error.message : 'Failed to delete assignment')
     }
   }
 
   const [editingItem, setEditingItem] = useState<any>(null)
   const [isAddingNew, setIsAddingNew] = useState(false)
 
+  const totalAssignmentsCount = coursesWithAssignments.reduce(
+    (sum: number, course: any) => sum + (Array.isArray(course.slotAssignments) ? course.slotAssignments.length : 0),
+    0
+  )
+
+  const activeDeleteState =
+    activeTab === 'rooms'
+      ? deleteRoomState
+      : activeTab === 'courses'
+      ? deleteCourseState
+      : activeTab === 'slots'
+      ? deleteSlotState
+      : assignmentDeleteError
+      ? { success: false, error: assignmentDeleteError }
+      : null
+
   const tabs = [
     { id: 'rooms', label: 'Rooms & Labs', icon: Building2, count: rooms.length, color: 'text-indigo-600 dark:text-indigo-400' },
     { id: 'courses', label: 'Courses & Fees', icon: BookOpen, count: courses.length, color: 'text-cyan-600 dark:text-cyan-400' },
     { id: 'slots', label: 'Timing Slots', icon: Clock, count: slots.length, color: 'text-amber-600 dark:text-amber-400' },
-    { id: 'assignments', label: 'Class & Teacher Assignments', icon: UserCheck, count: coursesWithAssignments.length, color: 'text-purple-600 dark:text-purple-400' }
+    { id: 'assignments', label: 'Class & Teacher Assignments', icon: UserCheck, count: totalAssignmentsCount, color: 'text-purple-600 dark:text-purple-400' }
   ]
 
   return (
@@ -207,6 +226,18 @@ export function ScheduleSettingsClient({
 
       {/* Main Content Area */}
       <div className="rounded-[32px] border border-border bg-card p-6 shadow-sm">
+        {activeDeleteState?.error && (
+          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-rose-200 dark:border-rose-800/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{activeDeleteState.error}</span>
+          </div>
+        )}
+        {activeDeleteState?.success && activeDeleteState.message && (
+          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 size={16} className="shrink-0" />
+            <span>{activeDeleteState.message}</span>
+          </div>
+        )}
         {activeTab === 'rooms' && (
           <RoomManagement
             rooms={rooms}
@@ -913,7 +944,7 @@ function SlotManagement({
                   <input
                     name="startTime"
                     type="time"
-                    defaultValue={new Date(new Date(editingItem.startTime).getTime() + (5 * 60 * 60 * 1000)).toTimeString().slice(0, 5)}
+                    defaultValue={new Date(editingItem.startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Karachi' })}
                     className="w-full rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-foreground outline-none focus:border-amber-500"
                     required
                   />
@@ -923,7 +954,7 @@ function SlotManagement({
                   <input
                     name="endTime"
                     type="time"
-                    defaultValue={new Date(new Date(editingItem.endTime).getTime() + (5 * 60 * 60 * 1000)).toTimeString().slice(0, 5)}
+                    defaultValue={new Date(editingItem.endTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Karachi' })}
                     className="w-full rounded-xl border border-border bg-card px-3.5 py-2 text-xs text-foreground outline-none focus:border-amber-500"
                     required
                   />

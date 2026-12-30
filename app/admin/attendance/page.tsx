@@ -15,8 +15,10 @@ export default async function AdminAttendancePage() {
  return value
  }))
 
- // Fetch all active classes with their enrollments and attendance
- const today = new Date().toISOString().split('T')[0]
+ // Fetch today's date explicitly in Asia/Karachi timezone (YYYY-MM-DD)
+ const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
+ const todayStart = new Date(`${today}T00:00:00.000Z`)
+ const todayEnd = new Date(`${today}T23:59:59.999Z`)
  
  const classes = await prisma.courseOnSlot.findMany({
  include: {
@@ -24,17 +26,20 @@ export default async function AdminAttendancePage() {
  slot: { include: { room: true } },
  teacher: true,
  enrollments: { 
- where: { status: 'ACTIVE' },
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } },
  select: { id: true, studentId: true, student: { select: { id: true, name: true } } }
  }
  },
  orderBy: { course: { name: 'asc' } }
  })
 
- // Fetch attendance records for today
+ // Fetch attendance records for today (date range avoids exact-millisecond misses)
  const attendanceRecords = await prisma.attendance.findMany({
  where: {
- date: new Date(today)
+ date: {
+ gte: todayStart,
+ lte: todayEnd
+ }
  },
  select: {
  courseOnSlotId: true,

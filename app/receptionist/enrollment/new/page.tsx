@@ -75,7 +75,7 @@ export default async function NewReceptionistEnrollmentPage() {
  <p className="text-sm font-medium text-cyan-900">Quick enrollment workspace</p>
  </div>
  <div className="p-6 md:p-8">
- <EnrollmentForm students={data.students} assignments={safeAssignments} />
+ <EnrollmentForm students={data.students} assignments={safeAssignments} basePath="/receptionist" />
  </div>
  </div>
 

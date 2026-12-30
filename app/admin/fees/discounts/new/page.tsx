@@ -20,22 +20,41 @@ type EnrollmentOption = {
 }
 
 export default function NewDiscountPage() {
- const [state, formAction] = useActionState(applyStudentDiscount, { success: false })
+ const [state, formAction, isPending] = useActionState(applyStudentDiscount, { success: false })
  const [enrollmentsList, setEnrollmentsList] = useState<EnrollmentOption[]>([])
  const [loadingEnrollments, setLoadingEnrollments] = useState(true)
+ const [loadError, setLoadError] = useState<string | null>(null)
  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState('')
  const [enrollmentQuery, setEnrollmentQuery] = useState('')
  const [showEnrollmentPicker, setShowEnrollmentPicker] = useState(false)
 
  useEffect(() => {
+ const controller = new AbortController()
  const fetchEnrollments = async () => {
- const response = await fetch('/api/enrollments')
+ try {
+ const response = await fetch('/api/enrollments', { signal: controller.signal })
+ if (!response.ok) {
+ setLoadError('Unable to load enrollments. Please refresh.')
+ setEnrollmentsList([])
+ } else {
  const data = await response.json()
- setEnrollmentsList(data)
+ setEnrollmentsList(Array.isArray(data) ? data : [])
+ setLoadError(null)
+ }
+ } catch (err) {
+ if ((err as Error)?.name !== 'AbortError') {
+ setLoadError('Failed to fetch enrollments.')
+ setEnrollmentsList([])
+ }
+ } finally {
+ if (!controller.signal.aborted) {
  setLoadingEnrollments(false)
+ }
+ }
  }
 
  fetchEnrollments()
+ return () => controller.abort()
  }, [])
 
  const selectedEnrollment = enrollmentsList.find((enrollment) => enrollment.id === selectedEnrollmentId)
@@ -119,6 +138,11 @@ export default function NewDiscountPage() {
  </div>
  )}
 
+ {loadError && (
+ <div className="mb-6 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 p-4 text-rose-800 dark:text-rose-300">
+ {loadError}
+ </div>
+ )}
  <form action={formAction} className="space-y-6">
  <div className="space-y-2">
  <label className="block text-sm font-medium text-foreground">
@@ -233,6 +257,7 @@ export default function NewDiscountPage() {
  <input
  type="number"
  step="0.01"
+ min="0.01"
  name="discountAmount"
  placeholder="500 or 10"
  required
@@ -296,9 +321,10 @@ export default function NewDiscountPage() {
  <div className="flex flex-col gap-3 sm:flex-row">
  <button
  type="submit"
- className="flex-1 rounded-2xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800"
+ disabled={isPending || !selectedEnrollmentId}
+ className="flex-1 rounded-2xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
  >
- Apply Discount
+ {isPending ? 'Applying...' : 'Apply Discount'}
  </button>
  <Link
  href="/admin/fees/discounts"

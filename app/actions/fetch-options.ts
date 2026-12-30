@@ -1,8 +1,10 @@
 // app/actions/fetch-options.ts
 'use server'
 import prisma from '@/lib/prisma'
+import { requireRole } from '@/lib/auth-guard'
 
 export async function getEnrollmentOptions() {
+  await requireRole(['ADMIN', 'RECEPTIONIST'])
   // 1. Get all students
   const students = await prisma.student.findMany({
     orderBy: { name: 'asc' },

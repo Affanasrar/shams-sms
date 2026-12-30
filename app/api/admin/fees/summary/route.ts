@@ -23,11 +23,10 @@ export async function GET(request: NextRequest) {
  activeStudentsCount,
  totalFeesThisMonth,
  paidFeesThisMonth,
- pendingFeesThisMonth,
  courses
  ] = await Promise.all([
  prisma.enrollment.findMany({
- where: { status: 'ACTIVE' },
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } },
  distinct: ['studentId'],
  select: { studentId: true }
  }),
@@ -50,19 +49,6 @@ export async function GET(request: NextRequest) {
  },
  _sum: { paidAmount: true }
  }),
- prisma.fee.aggregate({
- where: {
- cycleDate: {
- gte: new Date(currentYear, currentMonth - 1, 1),
- lt: new Date(currentYear, currentMonth, 1)
- },
- status: { in: ['UNPAID', 'PARTIAL'] }
- },
- _sum: {
- finalAmount: true,
- paidAmount: true
- }
- }),
  prisma.course.findMany({
  select: { id: true, name: true }
  })
@@ -70,17 +56,23 @@ export async function GET(request: NextRequest) {
 
  const activeStudents = activeStudentsCount.length
 
- const pendingAmount = Number(totalFeesThisMonth._sum.finalAmount || 0) -
- Number(paidFeesThisMonth._sum.paidAmount || 0)
+ const pendingAmount = Math.max(
+ 0,
+ Number(totalFeesThisMonth._sum.finalAmount || 0) - Number(paidFeesThisMonth._sum.paidAmount || 0)
+ )
 
- // Get overdue fees count (30+ days)
- const thirtyDaysAgo = new Date()
- thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+ // Get overdue fees count (past due date, excluding DROPPED enrollments)
+ const todayStart = new Date()
+ todayStart.setHours(0, 0, 0, 0)
 
  const overdueFeesCount = await prisma.fee.count({
  where: {
  status: { in: ['UNPAID', 'PARTIAL'] },
- dueDate: { lt: thirtyDaysAgo }
+ dueDate: { lt: todayStart },
+ OR: [
+ { enrollmentId: null },
+ { enrollment: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } } }
+ ]
  }
  })
 

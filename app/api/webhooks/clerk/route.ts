@@ -23,9 +23,9 @@ export async function POST(req: Request) {
  const body = JSON.stringify(payload);
 
  // 3. Create a new Svix instance with your secret.
- const webhookSecret = process.env.WEBHOOK_SECRET
+ const webhookSecret = process.env.CLERK_WEBHOOK_SECRET || process.env.WEBHOOK_SECRET
  if (!webhookSecret) {
- console.error('WEBHOOK_SECRET environment variable is not set')
+ console.error('CLERK_WEBHOOK_SECRET / WEBHOOK_SECRET environment variable is not set')
  return new Response('Webhook configuration error', {
  status: 500
  })
@@ -54,29 +54,64 @@ export async function POST(req: Request) {
  
  if (eventType === 'user.created') {
  const { id, email_addresses, first_name, last_name } = evt.data;
- const email = email_addresses[0].email_address;
+ const email = email_addresses?.[0]?.email_address;
+
+ if (!email) {
+ console.error(`Clerk user.created webhook missing email address for user ${id}`)
+ return new Response('Missing email address', { status: 400 })
+ }
 
  try {
- // 👇 Auto-assign receptionist role when the sign-up email hints at it
- const lowerEmail = email.toLowerCase()
- const role = lowerEmail.includes('admin')
- ? 'ADMIN'
- : lowerEmail.includes('reception')
- ? 'RECEPTIONIST'
- : 'TEACHER'
-
  await prisma.user.create({
  data: {
  clerkId: id,
  email: email,
  firstName: first_name, 
  lastName: last_name,
- role
+ role: 'TEACHER'
  }
  })
  console.log(`User ${id} created in DB`)
  } catch (error) {
- console.log("Error creating user in DB:", error)
+ console.error("Error creating user in DB:", error)
+ return new Response('Database error creating user', { status: 500 })
+ }
+ } else if (eventType === 'user.updated') {
+ const { id, email_addresses, first_name, last_name } = evt.data;
+ const email = email_addresses?.[0]?.email_address;
+
+ try {
+ await prisma.user.updateMany({
+ where: { clerkId: id },
+ data: {
+ ...(email ? { email } : {}),
+ firstName: first_name ?? null,
+ lastName: last_name ?? null,
+ }
+ })
+ } catch (error) {
+ console.error("Error updating user in DB:", error)
+ return new Response('Database error updating user', { status: 500 })
+ }
+ } else if (eventType === 'user.deleted') {
+ const { id } = evt.data;
+ if (id) {
+ try {
+ // Only remove user if they have no historical audit/financial foreign keys;
+ // otherwise preserve referential integrity cleanly.
+ await prisma.user.deleteMany({
+ where: {
+ clerkId: id,
+ taughtSlots: { none: {} },
+ markedAttendance: { none: {} },
+ collectedPayments: { none: {} },
+ feeChanges: { none: {} },
+ }
+ })
+ } catch (error) {
+ console.error("Error handling user.deleted in DB:", error)
+ return new Response('Database error deleting user', { status: 500 })
+ }
  }
  }
 

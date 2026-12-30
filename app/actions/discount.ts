@@ -4,6 +4,7 @@
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { verifyRoles } from '@/lib/auth-guard'
 
 const DiscountSchema = z.object({
  enrollmentId: z.string(),
@@ -14,6 +15,10 @@ const DiscountSchema = z.object({
 })
 
 export async function applyStudentDiscount(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const rawData = {
  enrollmentId: formData.get('enrollmentId'),
  discountAmount: formData.get('discountAmount'),
@@ -26,6 +31,14 @@ export async function applyStudentDiscount(prevState: any, formData: FormData) {
  
  if (!validated.success) {
  return { success: false, error: validated.error.issues[0].message }
+ }
+
+ if (isNaN(validated.data.discountAmount) || validated.data.discountAmount <= 0) {
+ return { success: false, error: 'Discount amount must be greater than 0' }
+ }
+
+ if (validated.data.discountType === 'PERCENTAGE' && validated.data.discountAmount > 100) {
+ return { success: false, error: 'Percentage discount cannot exceed 100%' }
  }
 
  try {
@@ -105,7 +118,7 @@ export async function applyStudentDiscount(prevState: any, formData: FormData) {
  discountAmount = Number(fee.amount) * (validated.data.discountAmount / 100)
  }
 
- const finalAmount = (Number(fee.amount) - discountAmount) + Number(fee.rolloverAmount)
+ const finalAmount = Math.max(0, Number(fee.amount) - discountAmount)
 
  await prisma.fee.update({
  where: { id: fee.id },
@@ -128,6 +141,10 @@ export async function applyStudentDiscount(prevState: any, formData: FormData) {
 }
 
 export async function removeStudentDiscount(discountId: string) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  try {
  const discount = await prisma.studentDiscount.findUnique({
  where: { id: discountId }
@@ -154,7 +171,7 @@ export async function removeStudentDiscount(discountId: string) {
  data: {
  discountId: null,
  discountAmount: 0,
- finalAmount: Number(fee.amount) + Number(fee.rolloverAmount) // Reset to original amount + rollover
+ finalAmount: Number(fee.amount) // Reset to original monthly amount (rollover tracked separately)
  }
  })
  }

@@ -6,15 +6,15 @@ import { AttendanceForm } from "./attendance-form" // 👈 Import the new compon
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
-export default async function MarkClassAttendance({ params }: { params: { id: string } }) {
+export default async function MarkClassAttendance({ params }: { params: Promise<{ id: string }> }) {
  const { id } = await params
  const { userId } = await auth()
  
  if (!userId) redirect("/sign-in")
 
- // 1. Get Teacher Info
- const teacher = await prisma.user.findFirst({ where: { clerkId: userId } })
- if (!teacher) redirect("/")
+ // 1. Get Teacher Info and verify TEACHER role
+ const teacher = await prisma.user.findUnique({ where: { clerkId: userId } })
+ if (!teacher || teacher.role !== 'TEACHER') redirect("/")
 
  // 2. Get Class & Students
  const classData = await prisma.courseOnSlot.findUnique({
@@ -31,6 +31,11 @@ export default async function MarkClassAttendance({ params }: { params: { id: st
  })
 
  if (!classData) return <div>Class not found</div>
+
+ // 3. Verify class ownership (prevent Cross-Teacher IDOR)
+ if (classData.teacherId !== teacher.id) {
+ redirect("/teacher/attendance")
+ }
 
  return (
  <div className="max-w-3xl mx-auto space-y-6">

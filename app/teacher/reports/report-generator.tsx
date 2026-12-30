@@ -40,7 +40,7 @@ export function ReportGenerator({ classes, teacherId }: { classes: ClassItem[]; 
  const gen = await fetch('/api/admin/reports/generate', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ type: 'attendance', data })
+ body: JSON.stringify({ type: 'attendance', data, classId })
  })
 
  if (!gen.ok) {
@@ -51,8 +51,9 @@ export function ReportGenerator({ classes, teacherId }: { classes: ClassItem[]; 
  await downloadPdf(gen)
  } catch (e: any) {
  alert(e.message || 'Error')
- }
+ } finally {
  setLoadingId(null)
+ }
  }
 
  const generateStudentList = async (classId: string) => {
@@ -81,7 +82,7 @@ export function ReportGenerator({ classes, teacherId }: { classes: ClassItem[]; 
  const gen = await fetch('/api/admin/reports/generate', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ type: 'course', data: payload })
+ body: JSON.stringify({ type: 'course', data: payload, classId })
  })
 
  if (!gen.ok) {
@@ -92,8 +93,9 @@ export function ReportGenerator({ classes, teacherId }: { classes: ClassItem[]; 
  await downloadPdf(gen)
  } catch (e: any) {
  alert(e.message || 'Error')
- }
+ } finally {
  setLoadingId(null)
+ }
  }
 
  return (

@@ -71,9 +71,10 @@ export interface CourseOnSlot {
 interface EnrollmentFormProps {
  students: Student[]
  assignments: CourseOnSlot[]
+ basePath?: string
 }
 
-export function EnrollmentForm({ students, assignments }: EnrollmentFormProps) {
+export function EnrollmentForm({ students, assignments, basePath = '/admin' }: EnrollmentFormProps) {
  const router = useRouter()
  const [loading, setLoading] = useState(false)
  const [error, setError] = useState('')
@@ -156,7 +157,7 @@ export function EnrollmentForm({ students, assignments }: EnrollmentFormProps) {
 
  try {
  await enrollStudent(selectedStudent, selectedAssignmentId)
- router.push('/admin/enrollment')
+ router.push(`${basePath}/enrollment`)
  } catch (err) {
  let errorMessage = 'An error occurred'
  if (err instanceof Error) {
@@ -230,10 +231,9 @@ export function EnrollmentForm({ students, assignments }: EnrollmentFormProps) {
  onChange={(e) => {
  setStudentSearch(e.target.value)
  setShowStudentDropdown(true)
- if (!e.target.value) {
+ // Clear previous selection whenever user edits search text
  setSelectedStudent('')
  setSelectedStudentData(null)
- }
  }}
  onFocus={() => setShowStudentDropdown(true)}
  required
@@ -290,7 +290,7 @@ export function EnrollmentForm({ students, assignments }: EnrollmentFormProps) {
  )}
  
  <p className="text-xs text-muted-foreground mt-3">
- Don&apos;t see the student? <Link href="/admin/students/new" className="text-blue-600 dark:text-blue-300 font-medium hover:underline">Register them first</Link>.
+ Don&apos;t see the student? <Link href={`${basePath}/students/new`} className="text-blue-600 dark:text-blue-300 font-medium hover:underline">Register them first</Link>.
  </p>
  </div>
  </div>

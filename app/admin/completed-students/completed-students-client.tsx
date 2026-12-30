@@ -69,11 +69,13 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
  const filteredPending = filterEnrollments(pendingEnrollments)
  const filteredCompleted = filterEnrollments(completedEnrollments)
 
- const totalPendingPages = Math.ceil(filteredPending.length / itemsPerPage)
- const currentPending = filteredPending.slice((pendingPage - 1) * itemsPerPage, pendingPage * itemsPerPage)
+ const totalPendingPages = Math.max(1, Math.ceil(filteredPending.length / itemsPerPage))
+ const safePendingPage = Math.min(pendingPage, totalPendingPages)
+ const currentPending = filteredPending.slice((safePendingPage - 1) * itemsPerPage, safePendingPage * itemsPerPage)
 
- const totalCompletedPages = Math.ceil(filteredCompleted.length / itemsPerPage)
- const currentCompleted = filteredCompleted.slice((completedPage - 1) * itemsPerPage, completedPage * itemsPerPage)
+ const totalCompletedPages = Math.max(1, Math.ceil(filteredCompleted.length / itemsPerPage))
+ const safeCompletedPage = Math.min(completedPage, totalCompletedPages)
+ const currentCompleted = filteredCompleted.slice((safeCompletedPage - 1) * itemsPerPage, safeCompletedPage * itemsPerPage)
 
  const handleComplete = async (enrollmentId: string) => {
  if (!confirm('Are you sure you want to mark this student as completed? This will vacate their seat.')) return
@@ -114,7 +116,7 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
 
  const formatDate = (dateStr: string | null) => {
  if (!dateStr) return '—'
- return new Date(dateStr).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })
+ return new Date(dateStr).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' })
  }
 
  const formatTime = (dateStr: string) => {
@@ -302,7 +304,7 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
  ))}
  </div>
  )}
- {renderPagination(pendingPage, totalPendingPages, setPendingPage)}
+ {renderPagination(safePendingPage, totalPendingPages, setPendingPage)}
  </div>
  )}
 
@@ -320,7 +322,7 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
  <table className="w-full text-sm text-left">
  <thead>
  <tr className="border-b border-border bg-muted text-muted-foreground ">
- <th className="px-5 py-3 font.medium">Student</th>
+ <th className="px-5 py-3 font-medium">Student</th>
  <th className="px-5 py-3 font-medium hidden sm:table-cell">Course</th>
  <th className="px-5 py-3 font-medium hidden md:table-cell">Duration</th>
  <th className="px-5 py-3 font-medium">Completed On</th>
@@ -350,7 +352,7 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
  </tbody>
  </table>
  </div>
- {renderPagination(completedPage, totalCompletedPages, setCompletedPage)}
+ {renderPagination(safeCompletedPage, totalCompletedPages, setCompletedPage)}
  </div>
  )}
  </div>
@@ -371,7 +373,7 @@ export default function CompletedStudentsClient({ pendingEnrollments, completedE
  min={1}
  max={12}
  value={additionalMonths}
- onChange={(e) => setAdditionalMonths(parseInt(e.target.value) || 1)}
+ onChange={(e) => setAdditionalMonths(Math.min(12, Math.max(1, parseInt(e.target.value, 10) || 1)))}
  className="w-full border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 "
  />
  </div>

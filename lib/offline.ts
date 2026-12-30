@@ -55,10 +55,11 @@ export async function flushPendingAttendances() {
   const pending = await getAllPendingAttendance()
   for (const item of pending) {
     try {
+      const payload = item?.record ?? item
       const res = await fetch('/api/teacher/attendance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item.record),
+        body: JSON.stringify(payload),
         credentials: 'same-origin'
       })
       if (res.ok) {

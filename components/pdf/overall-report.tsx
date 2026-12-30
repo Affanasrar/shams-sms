@@ -178,7 +178,9 @@ export function OverallReport({ data, generatedAt, format }: OverallReportProps)
  <View style={dynamicStyles.summaryRow}>
  <Text style={dynamicStyles.summaryLabel}>Overall Collection Rate:</Text>
  <Text style={dynamicStyles.summaryValue}>
- {((data.totalCollected / (data.totalCollected + data.totalPending)) * 100).toFixed(1)}%
+ {data.totalCollected + data.totalPending > 0
+ ? ((data.totalCollected / (data.totalCollected + data.totalPending)) * 100).toFixed(1)
+ : '0.0'}%
  </Text>
  </View>
  </View>
@@ -204,13 +206,16 @@ export function OverallReport({ data, generatedAt, format }: OverallReportProps)
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>PKR {course.collected.toFixed(2)}</Text>
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>PKR {course.pending.toFixed(2)}</Text>
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>
- {course.studentCount > 0 ? ((course.collected / (course.collected + course.pending)) * 100).toFixed(1) : 0}%
+ {course.collected + course.pending > 0
+ ? ((course.collected / (course.collected + course.pending)) * 100).toFixed(1)
+ : '0.0'}%
  </Text>
  </View>
  ))}
  </View>
 
- {/* Monthly Trends */}
+ {/* Monthly Trends (honors format.overallShowMonthlyTrends) */}
+ {format.overallShowMonthlyTrends && (
  <View style={dynamicStyles.section}>
  <Text style={dynamicStyles.sectionTitle}>Monthly Collection Trends</Text>
 
@@ -231,11 +236,14 @@ export function OverallReport({ data, generatedAt, format }: OverallReportProps)
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>PKR {month.collected.toFixed(2)}</Text>
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>PKR {month.pending.toFixed(2)}</Text>
  <Text style={[dynamicStyles.tableCell, { flex: 1 }]}>
- {((month.collected / (month.collected + month.pending)) * 100).toFixed(1)}%
+ {month.collected + month.pending > 0
+ ? ((month.collected / (month.collected + month.pending)) * 100).toFixed(1)
+ : '0.0'}%
  </Text>
  </View>
  ))}
  </View>
+ )}
  </BaseTemplate>
  )
 }

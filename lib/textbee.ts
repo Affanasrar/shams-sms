@@ -28,7 +28,7 @@ export function normalizePhoneNumber(phone: string): string | null {
     return `+92${digits}`
   }
 
-  if (digits.length === 11 && digits.startsWith('92')) {
+  if (digits.length === 12 && digits.startsWith('92')) {
     return `+${digits}`
   }
 

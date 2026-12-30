@@ -25,9 +25,15 @@ export function ResultForm({ students }: { students: any[] }) {
  
  if (studentId) {
  setLoadingCourses(true)
+ try {
  const data = await getStudentCourses(studentId)
  setCourses(data)
+ } catch (err) {
+ console.error('Failed to load student courses:', err)
+ setCourses([])
+ } finally {
  setLoadingCourses(false)
+ }
  }
  }
 
@@ -79,7 +85,7 @@ export function ResultForm({ students }: { students: any[] }) {
  <div>
  <label className="block text-sm font-medium text-foreground mb-1">Marks Obtained</label>
  <input 
- type="number" name="marks" step="0.5" required
+ type="number" name="marks" step="0.5" min={0} required
  className="w-full border p-2 rounded"
  placeholder="e.g. 85"
  />
@@ -89,7 +95,7 @@ export function ResultForm({ students }: { students: any[] }) {
  <div>
  <label className="block text-sm font-medium text-foreground mb-1">Total Marks</label>
  <input 
- type="number" name="total" required defaultValue={100}
+ type="number" name="total" min={1} required defaultValue={100}
  className="w-full border p-2 rounded"
  />
  </div>

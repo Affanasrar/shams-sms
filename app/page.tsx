@@ -1,4 +1,4 @@
-﻿// app/page.tsx
+// app/page.tsx
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
@@ -17,12 +17,9 @@ export default async function HomePage() {
 
  if (!dbUser) {
  const email = user.emailAddresses[0]?.emailAddress ?? "";
- const lowerEmail = email.toLowerCase();
- const role = lowerEmail.includes("admin")
- ? "ADMIN"
- : lowerEmail.includes("reception")
- ? "RECEPTIONIST"
- : "TEACHER";
+ if (!email) {
+ return <div>Account email not found. Contact Admin.</div>;
+ }
 
  dbUser = await prisma.user.create({
  data: {
@@ -30,7 +27,7 @@ export default async function HomePage() {
  email,
  firstName: user.firstName || "New",
  lastName: user.lastName || "Teacher",
- role: role as "ADMIN" | "TEACHER" | "RECEPTIONIST",
+ role: "TEACHER",
  },
  });
  }

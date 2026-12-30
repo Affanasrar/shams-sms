@@ -81,7 +81,7 @@ export default function SmsPage() {
  <div className="rounded-3xl border border-border bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 p-6 text-white shadow-2xl shadow-slate-900/20 md:p-8">
  <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
  <div className="max-w-2xl space-y-3">
- <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-50 dark:bg-sky-950/400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">
+ <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">
  <MessageSquare size={12} />
  Custom SMS
  </div>

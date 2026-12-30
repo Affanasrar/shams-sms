@@ -157,7 +157,7 @@ export function AttendanceFilters({ courses }: Props) {
  <div className="p-6 border-t border-gray-100 ">
  {course.classes.length > 0 ? (
  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
- {course.classes
+ {[...course.classes]
  .sort((a, b) => {
  const timeA = new Date(a.slot.startTime).getTime()
  const timeB = new Date(b.slot.startTime).getTime()
@@ -223,15 +223,15 @@ export function AttendanceFilters({ courses }: Props) {
  }`}>
  {cls.isMarked ? (
  <div>
- <div className="text-sm font-bold text-foreground mb-2">Today's Attendance</div>
+ <div className="text-sm font-bold text-foreground mb-2">Today&apos;s Attendance</div>
  <div className="flex items-baseline gap-2">
  <div className="text-2xl font-bold text-green-600 dark:text-green-300">{cls.presentCount}</div>
  <div className="text-sm text-muted-foreground ">out of {cls.totalEnrolled} present</div>
  </div>
  <div className="mt-2 w-full bg-muted rounded-full h-2 overflow-hidden">
  <div 
- className="h-full bg-green-50 dark:bg-green-950/400 rounded-full" 
- style={{ width: `${cls.totalEnrolled > 0 ? (cls.presentCount / cls.totalEnrolled) * 100 : 0}%` }}
+ className="h-full bg-green-500 rounded-full" 
+ style={{ width: `${cls.totalEnrolled > 0 ? Math.min(100, (cls.presentCount / cls.totalEnrolled) * 100) : 0}%` }}
  />
  </div>
  </div>

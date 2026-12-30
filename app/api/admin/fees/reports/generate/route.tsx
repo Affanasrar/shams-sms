@@ -1,10 +1,21 @@
 // app/api/admin/fees/reports/generate/route.ts
+import React from 'react'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { MonthlyReport, StudentReport, CourseReport, OverallReport } from '@/components/pdf'
 import { ReportType } from '@prisma/client'
 import { verifyAdminApiRole } from '@/lib/auth-utils'
+
+function getCollectedAmount(fee: { status: string; paidAmount: unknown; finalAmount: unknown }): number {
+ if (fee.status === 'PAID') {
+ return Math.max(Number(fee.paidAmount), Number(fee.finalAmount))
+ }
+ if (fee.status === 'PARTIAL') {
+ return Number(fee.paidAmount)
+ }
+ return 0
+}
 
 export async function GET(request: NextRequest) {
  // ✅ ROLE VERIFICATION: Verify admin access
@@ -33,51 +44,93 @@ export async function GET(request: NextRequest) {
  overall: ReportType.OVERALL
  }
 
- // Fetch the report format configuration
- const reportFormat = await prisma.reportFormat.findUnique({
+ // Fetch the report format configuration (with safe fallback if not seeded yet)
+ const existingFormat = await prisma.reportFormat.findUnique({
  where: { reportType: reportTypeMap[type] }
  })
 
- if (!reportFormat) {
- return NextResponse.json({ error: 'Report format not found' }, { status: 404 })
+ const reportFormat = existingFormat ?? {
+ id: 'default',
+ reportType: reportTypeMap[type],
+ name: `Default ${type} Report`,
+ showLogo: true,
+ logoPosition: 'top-left',
+ logoUrl: '/assets/images/logo.png',
+ headerText: null,
+ footerText: null,
+ titleFontSize: 22,
+ titleFontFamily: 'Helvetica-Bold',
+ subtitleFontSize: 14,
+ subtitleFontFamily: 'Helvetica-Bold',
+ bodyFontSize: 10,
+ bodyFontFamily: 'Helvetica',
+ primaryColor: '#1f2937',
+ secondaryColor: '#6b7280',
+ accentColor: '#3b82f6',
+ backgroundColor: '#ffffff',
+ pageOrientation: 'portrait',
+ pageSize: 'A4',
+ marginTop: 40,
+ marginBottom: 40,
+ marginLeft: 40,
+ marginRight: 40,
+ showGeneratedDate: true,
+ showPageNumbers: true,
+ showInstitutionInfo: true,
+ institutionName: 'Shams Commercial Institute',
+ institutionAddress: null,
+ institutionPhone: null,
+ institutionEmail: null,
+ monthlyShowStudentDetails: true,
+ monthlyShowPaymentHistory: true,
+ studentShowFeeBreakdown: true,
+ studentShowPaymentTimeline: true,
+ courseShowStudentList: true,
+ overallShowCharts: false,
+ overallShowMonthlyTrends: true,
  }
 
- let pdfBuffer: Buffer
+ let pdfComponent: React.ReactElement
 
  switch (type) {
- case 'monthly':
+ case 'monthly': {
+ if (!month || month < 1 || month > 12 || !year || year < 2000) {
+ return NextResponse.json({ error: 'Valid month (1-12) and year are required' }, { status: 400 })
+ }
  const monthlyData = await generateMonthlyReport(month, year)
- const monthlyDoc = <MonthlyReport data={monthlyData} generatedAt={generatedAt} format={reportFormat} />
- pdfBuffer = await renderToBuffer(monthlyDoc)
+ pdfComponent = React.createElement(MonthlyReport, { data: monthlyData, generatedAt, format: reportFormat })
  break
+ }
 
- case 'student':
+ case 'student': {
  if (!studentId) {
  return NextResponse.json({ error: 'Student ID required' }, { status: 400 })
  }
  const studentData = await generateStudentReport(studentId)
- const studentDoc = <StudentReport data={studentData} generatedAt={generatedAt} format={reportFormat} />
- pdfBuffer = await renderToBuffer(studentDoc)
+ pdfComponent = React.createElement(StudentReport, { data: studentData, generatedAt, format: reportFormat })
  break
+ }
 
- case 'course':
+ case 'course': {
  if (!courseId) {
  return NextResponse.json({ error: 'Course ID required' }, { status: 400 })
  }
  const courseData = await generateCourseReport(courseId)
- const courseDoc = <CourseReport data={courseData} generatedAt={generatedAt} format={reportFormat} />
- pdfBuffer = await renderToBuffer(courseDoc)
+ pdfComponent = React.createElement(CourseReport, { data: courseData, generatedAt, format: reportFormat })
  break
+ }
 
- case 'overall':
+ case 'overall': {
  const overallData = await generateOverallReport()
- const overallDoc = <OverallReport data={overallData} generatedAt={generatedAt} format={reportFormat} />
- pdfBuffer = await renderToBuffer(overallDoc)
+ pdfComponent = React.createElement(OverallReport, { data: overallData, generatedAt, format: reportFormat })
  break
+ }
 
  default:
  return NextResponse.json({ error: 'Invalid report type' }, { status: 400 })
  }
+
+ const pdfBuffer = await renderToBuffer(pdfComponent as any)
 
  // Return PDF as response
  return new NextResponse(new Uint8Array(pdfBuffer), {
@@ -129,13 +182,11 @@ async function generateMonthlyReport(month: number, year: number) {
  })
 
  // Calculate totals
- const totalCollected = fees
- .filter(f => f.status === 'PAID')
- .reduce((sum, f) => sum + Number(f.finalAmount), 0)
+ const totalCollected = fees.reduce((sum, f) => sum + getCollectedAmount(f), 0)
 
  const totalPending = fees
  .filter(f => f.status === 'UNPAID' || f.status === 'PARTIAL')
- .reduce((sum, f) => sum + (Number(f.finalAmount) - Number(f.paidAmount)), 0)
+ .reduce((sum, f) => sum + Math.max(0, Number(f.finalAmount) - Number(f.paidAmount)), 0)
 
  const totalStudents = new Set(fees.map(f => f.studentId)).size
 
@@ -196,13 +247,11 @@ async function generateStudentReport(studentId: string) {
  })
 
  // Calculate totals
- const totalPaid = fees
- .filter(f => f.status === 'PAID')
- .reduce((sum, f) => sum + Number(f.finalAmount), 0)
+ const totalPaid = fees.reduce((sum, f) => sum + getCollectedAmount(f), 0)
 
  const totalPending = fees
  .filter(f => f.status === 'UNPAID' || f.status === 'PARTIAL')
- .reduce((sum, f) => sum + (Number(f.finalAmount) - Number(f.paidAmount)), 0)
+ .reduce((sum, f) => sum + Math.max(0, Number(f.finalAmount) - Number(f.paidAmount)), 0)
 
  const totalFees = totalPaid + totalPending
 
@@ -242,42 +291,36 @@ async function generateCourseReport(courseId: string) {
  throw new Error('Course not found')
  }
 
- // Get all enrollments for this course
+ // Get all enrollments for this course (include fees + latest transaction in one query — eliminates N+1!)
  const enrollments = await prisma.enrollment.findMany({
  where: {
  courseOnSlot: {
  courseId: courseId
  },
- status: 'ACTIVE'
+ status: { in: ['ACTIVE', 'PENDING_COMPLETION'] }
  },
  include: {
  student: true,
- fees: true
- }
- })
-
- // Calculate data for each student
- const students = await Promise.all(
- enrollments.map(async (enrollment) => {
- const fees = await prisma.fee.findMany({
- where: { enrollmentId: enrollment.id },
+ fees: {
  include: {
  transactions: {
- orderBy: {
- date: 'desc'
- },
+ orderBy: { date: 'desc' },
  take: 1
  }
  }
+ }
+ }
  })
 
- const totalPaid = fees
- .filter(f => f.status === 'PAID')
- .reduce((sum, f) => sum + Number(f.finalAmount), 0)
+ // Calculate data for each student without N+1 queries
+ const students = enrollments.map((enrollment) => {
+ const fees = enrollment.fees
+
+ const totalPaid = fees.reduce((sum, f) => sum + getCollectedAmount(f), 0)
 
  const totalPending = fees
  .filter(f => f.status === 'UNPAID' || f.status === 'PARTIAL')
- .reduce((sum, f) => sum + (Number(f.finalAmount) - Number(f.paidAmount)), 0)
+ .reduce((sum, f) => sum + Math.max(0, Number(f.finalAmount) - Number(f.paidAmount)), 0)
 
  const lastPayment = fees
  .filter(f => f.transactions.length > 0)
@@ -294,7 +337,6 @@ async function generateCourseReport(courseId: string) {
  lastPayment
  }
  })
- )
 
  // Calculate totals
  const totalCollected = students.reduce((sum, s) => sum + s.totalPaid, 0)
@@ -336,33 +378,37 @@ async function generateOverallReport() {
  }
  })
 
- // Get course-wise collection data
+ // Get course-wise collection data (include ALL enrollments for historical collected revenue, count active/pending students)
  const courseData = await Promise.all(
  courses.map(async (course) => {
  const enrollments = await prisma.enrollment.findMany({
  where: {
  courseOnSlot: {
  courseId: course.id
- },
- status: 'ACTIVE'
+ }
  },
  include: {
  fees: true
  }
  })
 
- const collected = enrollments.flatMap(e => e.fees)
- .filter(f => f.status === 'PAID')
- .reduce((sum, f) => sum + Number(f.finalAmount), 0)
+ const activeStudentCount = enrollments.filter(
+ e => e.status === 'ACTIVE' || e.status === 'PENDING_COMPLETION'
+ ).length
 
- const pending = enrollments.flatMap(e => e.fees)
+ const collected = enrollments.flatMap(e => e.fees)
+ .reduce((sum, f) => sum + getCollectedAmount(f), 0)
+
+ const pending = enrollments
+ .filter(e => e.status === 'ACTIVE' || e.status === 'PENDING_COMPLETION')
+ .flatMap(e => e.fees)
  .filter(f => f.status === 'UNPAID' || f.status === 'PARTIAL')
- .reduce((sum, f) => sum + (Number(f.finalAmount) - Number(f.paidAmount)), 0)
+ .reduce((sum, f) => sum + Math.max(0, Number(f.finalAmount) - Number(f.paidAmount)), 0)
 
  return {
  id: course.id,
  name: course.name,
- studentCount: course._count.slotAssignments,
+ studentCount: activeStudentCount,
  collected,
  pending
  }
@@ -389,13 +435,11 @@ async function generateOverallReport() {
  }
  })
 
- const collected = fees
- .filter(f => f.status === 'PAID')
- .reduce((sum, f) => sum + Number(f.finalAmount), 0)
+ const collected = fees.reduce((sum, f) => sum + getCollectedAmount(f), 0)
 
  const pending = fees
  .filter(f => f.status === 'UNPAID' || f.status === 'PARTIAL')
- .reduce((sum, f) => sum + (Number(f.finalAmount) - Number(f.paidAmount)), 0)
+ .reduce((sum, f) => sum + Math.max(0, Number(f.finalAmount) - Number(f.paidAmount)), 0)
 
  monthlyData.push({ month, year, collected, pending })
  }

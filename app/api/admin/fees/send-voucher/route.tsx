@@ -70,7 +70,11 @@ export async function POST(request: NextRequest) {
  const timingStr = slot ? `${slot.days} (${formatTime(slot.startTime)} - ${formatTime(slot.endTime)})` : 'Scheduled Timing'
  const roomName = slot?.room?.name || 'Classroom'
 
- const remainingAmount = Number(fee.finalAmount) - Number(fee.paidAmount)
+ const remainingAmount = Math.max(0, Number(fee.finalAmount) - Number(fee.paidAmount))
+
+ const reportFormat = await prisma.reportFormat.findFirst({
+ select: { institutionName: true, institutionAddress: true, institutionPhone: true }
+ })
 
  const pdfBuffer = await generateFeeVoucherPdfBuffer({
  voucherNo: `VCH-${fee.id.slice(0, 8).toUpperCase()}`,
@@ -97,9 +101,9 @@ export async function POST(request: NextRequest) {
  remainingAmount: remainingAmount,
  },
  institution: {
- name: 'Shams Commercial Institute',
- address: 'Main Campus, Commercial Area',
- phone: '+92 300 1234567',
+ name: reportFormat?.institutionName || 'Shams Commercial Institute',
+ address: reportFormat?.institutionAddress || 'Office # 317/318, Al-Qadir Lateef Tower, Garden West, Karachi',
+ phone: reportFormat?.institutionPhone || '0329 9955575',
  },
  })
  const fileName = `Fee_Voucher_${fee.student.studentId}_${cycleMonth.replace(/\s+/g, '_')}.pdf`
@@ -115,7 +119,7 @@ export async function POST(request: NextRequest) {
  message: `[PDF Voucher] ${caption}`,
  direction: 'OUTBOUND',
  status: dispatchResult.success ? 'SENT' : 'FAILED',
- textbeeId: dispatchResult.id || null,
+ textbeeId: dispatchResult.channelUsed === 'WHATSAPP' ? null : (dispatchResult.id || null),
  errorMsg: dispatchResult.error || null,
  sentAt: dispatchResult.success ? new Date() : null,
  }

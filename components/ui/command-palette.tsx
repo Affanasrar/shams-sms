@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, Fragment } from "react"
+import { useEffect, useState } from "react"
 import {
  CommandDialog,
  CommandEmpty,
@@ -58,40 +58,47 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
  return () => document.removeEventListener("keydown", down)
  }, [open])
 
- // Debounced search
+ // Debounced search with AbortController (avoids stale races & sync setState in effect)
  useEffect(() => {
- if (searchQuery.trim().length === 0) {
- setStudents([])
- setCourses([])
- setFees([])
+ const trimmed = searchQuery.trim()
+ if (trimmed.length === 0) {
  return
  }
 
- setIsLoading(true)
+ const controller = new AbortController()
  const timer = setTimeout(async () => {
+ setIsLoading(true)
  try {
  const [studentsRes, coursesRes, feesRes] = await Promise.all([
- fetch(`/api/admin/search-students?q=${encodeURIComponent(searchQuery)}`),
- fetch(`/api/admin/search-courses?q=${encodeURIComponent(searchQuery)}`),
- fetch(`/api/admin/search-fees?q=${encodeURIComponent(searchQuery)}`),
+ fetch(`/api/admin/search-students?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal }),
+ fetch(`/api/admin/search-courses?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal }),
+ fetch(`/api/admin/search-fees?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal }),
  ])
 
- const studentsData = await studentsRes.json()
- const coursesData = await coursesRes.json()
- const feesData = await feesRes.json()
+ const [studentsData, coursesData, feesData] = await Promise.all([
+ studentsRes.ok ? studentsRes.json() : [],
+ coursesRes.ok ? coursesRes.json() : [],
+ feesRes.ok ? feesRes.json() : [],
+ ])
 
- // server currently returns phone/fatherName as well
  setStudents(Array.isArray(studentsData) ? studentsData : [])
  setCourses(Array.isArray(coursesData) ? coursesData : [])
  setFees(Array.isArray(feesData) ? feesData : [])
- setIsLoading(false)
  } catch (error) {
+ if ((error as Error)?.name !== "AbortError") {
  console.error("Search error:", error)
+ }
+ } finally {
+ if (!controller.signal.aborted) {
  setIsLoading(false)
+ }
  }
  }, 300) // 300ms debounce
 
- return () => clearTimeout(timer)
+ return () => {
+ clearTimeout(timer)
+ controller.abort()
+ }
  }, [searchQuery])
 
  const navigationCommands = [
@@ -150,7 +157,15 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
  <CommandDialog open={open} onOpenChange={setOpen}>
  <CommandInput
  placeholder="Search students, courses, fees... (⌘K)"
- onValueChange={setSearchQuery}
+ onValueChange={(value) => {
+ setSearchQuery(value)
+ if (value.trim().length === 0) {
+ setStudents([])
+ setCourses([])
+ setFees([])
+ setIsLoading(false)
+ }
+ }}
  />
  <CommandList>
  {isLoading && searchQuery.trim().length > 0 && (
@@ -186,7 +201,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
  {students.map((student) => (
  <CommandItem
  key={student.id}
- value={student.name}
+ value={`${student.name} ${student.studentId} ${student.phone || ''}`}
  onSelect={() => {
  router.push(`/admin/students/${student.studentId}`)
  setOpen(false)
@@ -235,9 +250,9 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
  {fees.map((fee) => (
  <CommandItem
  key={fee.id}
- value={fee.student?.name || "Unknown"}
+ value={`${fee.student?.name || "Unknown"} ${fee.student?.studentId || ""}`}
  onSelect={() => {
- router.push(`/admin/fees?student=${fee.studentId}`)
+ router.push(`/admin/fees?studentId=${fee.studentId}`)
  setOpen(false)
  }}
  className="cursor-pointer"
@@ -258,7 +273,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
  )}
 
  {!isLoading && !hasSearchResults && searchQuery.trim().length > 0 && (
- <CommandEmpty>No results found for "{searchQuery}"</CommandEmpty>
+ <CommandEmpty>No results found for &ldquo;{searchQuery}&rdquo;</CommandEmpty>
  )}
  </CommandList>
  </CommandDialog>

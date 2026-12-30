@@ -1,22 +1,28 @@
 "use client"
 
-import React from "react"
+import React, { useEffect } from "react"
 import { CommandPaletteProvider } from "./command-palette"
-import { ToastProvider } from "../providers/toast-provider"
 
-interface Props {
- children: React.ReactNode
+export function AdminCommandPalette() {
+  return (
+    <CommandPaletteProvider>
+      {null}
+    </CommandPaletteProvider>
+  )
 }
 
-// This component is purely client-side. Wrapping the radixin-based
-// CommandPaletteProvider and the Toaster ensures no unstable markup is
-// rendered on the server, which would otherwise trigger hydration
-// mismatches when the layout is hydrated.
-export function ClientProviders({ children }: Props) {
- return (
- <CommandPaletteProvider>
- <ToastProvider />
- {children}
- </CommandPaletteProvider>
- )
+export function ServiceWorkerRegistrar() {
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production"
+    ) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Non-fatal: SW registration skipped
+      })
+    }
+  }, [])
+
+  return null
 }

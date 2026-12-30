@@ -3,7 +3,7 @@ import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import DynamicClientProviders from "@/components/ui/dynamic-client-providers";
+import { ServiceWorkerRegistrar } from "@/components/ui/client-providers";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import Script from "next/script";
 
@@ -30,7 +30,6 @@ export const metadata: Metadata = {
 export const viewport = {
  width: "device-width",
  initialScale: 1,
- maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -75,7 +74,8 @@ export default function RootLayout({
  />
  </head>
  <body className="min-h-screen font-sans antialiased">
- <DynamicClientProviders>{children}</DynamicClientProviders>
+ {children}
+ <ServiceWorkerRegistrar />
  <Analytics />
  <SpeedInsights />
  </body>

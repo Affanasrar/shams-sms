@@ -2,6 +2,7 @@
 
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { verifyRoles } from '@/lib/auth-guard'
 
 interface MoveClassScheduleParams {
   assignmentId: string
@@ -18,6 +19,11 @@ export async function moveClassSchedule({
   targetDays,
   targetDurationHours = 1
 }: MoveClassScheduleParams) {
+  const authCheck = await verifyRoles(['ADMIN', 'RECEPTIONIST'])
+  if (!authCheck.authorized) {
+    return { success: false, error: authCheck.error }
+  }
+
   if (!assignmentId || !targetRoomId || targetHour === undefined || targetHour === null) {
     return { success: false, error: 'Invalid parameters for class reschedule.' }
   }
@@ -70,21 +76,15 @@ export async function moveClassSchedule({
       durationHours = diffHours > 0 ? diffHours : 1
     }
 
-    // 4. Construct target startTime and endTime in UTC
-    // In Pakistan local time (UTC+5), hour `targetHour` starts at baseDate:
-    const baseDate = '1970-01-01T'
+    // 4. Construct target startTime and endTime explicitly in PKT (+05:00) regardless of host timezone
     const startH = Math.max(0, Math.min(23, targetHour))
     const endH = (startH + durationHours) % 24
-    
+
     const startStr = `${String(startH).padStart(2, '0')}:00:00`
     const endStr = `${String(endH).padStart(2, '0')}:00:00`
 
-    const startTimeLocal = new Date(`${baseDate}${startStr}`)
-    const endTimeLocal = new Date(`${baseDate}${endStr}`)
-    const pakistanOffsetMs = 5 * 60 * 60 * 1000
-
-    const targetStartTime = new Date(startTimeLocal.getTime() - pakistanOffsetMs)
-    const targetEndTime = new Date(endTimeLocal.getTime() - pakistanOffsetMs)
+    const targetStartTime = new Date(`1970-01-01T${startStr}+05:00`)
+    const targetEndTime = new Date(`1970-01-01T${endStr}+05:00`)
 
     // 5. Check if target slot already exists
     const targetSlot = await prisma.slot.findFirst({

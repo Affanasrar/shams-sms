@@ -1,6 +1,6 @@
 // components/pdf/base-template.tsx
 import React from 'react'
-import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/renderer'
+import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer'
 import fs from 'fs'
 import path from 'path'
 
@@ -41,60 +41,77 @@ type ReportFormat = {
 interface BaseTemplateProps {
  title: string
  subtitle?: string
- generatedAt: Date
+ generatedAt: Date | string
  format: ReportFormat
  children: React.ReactNode
 }
 
 export function BaseTemplate({ title, subtitle, generatedAt, format, children }: BaseTemplateProps) {
- // Get logo as base64
- const getLogoSrc = () => {
- // If a custom logo URL is provided, try to load it
+ const generatedDate = generatedAt instanceof Date ? generatedAt : new Date(generatedAt)
+
+ // Get logo safely (supports remote http(s) URLs and sanitized local raster images inside public/)
+ const getLogoSrc = (): string | null => {
+ const publicRoot = path.resolve(process.cwd(), 'public')
+
  if (format.logoUrl) {
+ if (/^https?:\/\//i.test(format.logoUrl)) {
+ // Only pass non-SVG remote URLs to @react-pdf/renderer
+ if (!format.logoUrl.toLowerCase().endsWith('.svg')) {
+ return format.logoUrl
+ }
+ } else {
  try {
- const logoPath = path.join(process.cwd(), 'public', format.logoUrl)
- if (fs.existsSync(logoPath)) {
- const logoBuffer = fs.readFileSync(logoPath)
- const base64 = logoBuffer.toString('base64')
- const ext = path.extname(format.logoUrl).toLowerCase().slice(1)
- const mimeType = ext === 'svg' ? 'image/svg+xml' : `image/${ext}`
- return `data:${mimeType};base64,${base64}`
+ const normalizedRel = format.logoUrl.replace(/^\/+/, '')
+ const resolvedPath = path.resolve(publicRoot, normalizedRel)
+ const ext = path.extname(resolvedPath).toLowerCase().slice(1)
+ // Prevent path traversal outside public/ and skip unsupported SVG
+ if (
+ resolvedPath.startsWith(publicRoot + path.sep) &&
+ ['png', 'jpg', 'jpeg'].includes(ext) &&
+ fs.existsSync(resolvedPath)
+ ) {
+ const logoBuffer = fs.readFileSync(resolvedPath)
+ const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
+ return `data:${mimeType};base64,${logoBuffer.toString('base64')}`
  }
  } catch (error) {
- console.warn(`Custom logo file could not be read:`, error)
+ console.warn('Custom logo file could not be read:', error)
+ }
  }
  }
 
- // Fall back to default logo files
- const logoExtensions = ['png', 'jpg', 'jpeg', 'svg']
- const publicPath = path.join(process.cwd(), 'public', 'assets', 'images')
+ // Fall back to default local raster logo files
+ const logoExtensions = ['png', 'jpg', 'jpeg']
+ const publicPath = path.join(publicRoot, 'assets', 'images')
 
  for (const ext of logoExtensions) {
  try {
  const logoPath = path.join(publicPath, `logo.${ext}`)
  if (fs.existsSync(logoPath)) {
  const logoBuffer = fs.readFileSync(logoPath)
- const base64 = logoBuffer.toString('base64')
- const mimeType = ext === 'svg' ? 'image/svg+xml' : `image/${ext}`
- return `data:${mimeType};base64,${base64}`
+ const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
+ return `data:${mimeType};base64,${logoBuffer.toString('base64')}`
  }
  } catch (error) {
  console.warn(`Logo file logo.${ext} could not be read:`, error)
  }
  }
 
- console.warn('No logo file found')
  return null
  }
 
- const logoSrc = getLogoSrc()
+ const logoSrc = format.showLogo ? getLogoSrc() : null
+ const showLeftLogo = Boolean(
+ logoSrc && (format.logoPosition.includes('left') || format.logoPosition === 'header' || !format.logoPosition.includes('right'))
+ )
+ const showRightLogo = Boolean(logoSrc && format.logoPosition.includes('right'))
 
  // Create dynamic styles based on format
  const dynamicStyles = StyleSheet.create({
  page: {
  backgroundColor: format.backgroundColor,
  paddingTop: format.marginTop,
- paddingBottom: format.marginBottom,
+ paddingBottom: format.marginBottom + 28,
  paddingLeft: format.marginLeft,
  paddingRight: format.marginRight,
  fontFamily: format.bodyFontFamily,
@@ -106,7 +123,7 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  borderBottomColor: format.accentColor,
  paddingBottom: 10,
  flexDirection: 'row',
- justifyContent: format.logoPosition.includes('right') ? 'space-between' : 'flex-start',
+ justifyContent: showRightLogo ? 'space-between' : 'flex-start',
  alignItems: 'center',
  },
  title: {
@@ -142,15 +159,17 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  },
  footer: {
  position: 'absolute',
- bottom: format.marginBottom,
+ bottom: Math.max(12, format.marginBottom - 16),
  left: format.marginLeft,
  right: format.marginRight,
- textAlign: 'center',
- fontSize: format.bodyFontSize - 2,
+ flexDirection: 'row',
+ justifyContent: 'space-between',
+ alignItems: 'center',
+ fontSize: Math.max(8, format.bodyFontSize - 2),
  color: format.secondaryColor,
  borderTop: 1,
  borderTopColor: format.secondaryColor,
- paddingTop: 10,
+ paddingTop: 6,
  },
  institutionInfo: {
  textAlign: 'center',
@@ -170,24 +189,27 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  logo: {
  width: 60,
  height: 60,
- marginRight: format.logoPosition.includes('left') ? 15 : 0,
- marginLeft: format.logoPosition.includes('right') ? 15 : 0,
+ marginRight: showLeftLogo ? 15 : 0,
+ marginLeft: showRightLogo ? 15 : 0,
  }
  })
 
  // Page size mapping
- const pageSizeMap = {
- 'A4': 'A4',
- 'A3': 'A3',
- 'Letter': 'LETTER',
- 'Legal': 'LEGAL'
+ const pageSizeMap: Record<string, 'A4' | 'A3' | 'LETTER' | 'LEGAL'> = {
+ A4: 'A4',
+ A3: 'A3',
+ Letter: 'LETTER',
+ LETTER: 'LETTER',
+ Legal: 'LEGAL',
+ LEGAL: 'LEGAL',
  }
+ const resolvedPageSize = pageSizeMap[format.pageSize] || 'A4'
 
  return (
  <Document>
  <Page
- size={format.pageSize as any}
- orientation={format.pageOrientation as 'portrait' | 'landscape'}
+ size={resolvedPageSize}
+ orientation={format.pageOrientation === 'landscape' ? 'landscape' : 'portrait'}
  style={dynamicStyles.page}
  >
  {/* Institution Info */}
@@ -208,11 +230,9 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
 
  {/* Header */}
  <View style={dynamicStyles.header}>
- {format.showLogo && format.logoPosition.includes('left') && logoSrc && (
- <Image
- src={logoSrc}
- style={dynamicStyles.logo}
- />
+ {showLeftLogo && logoSrc && (
+ // eslint-disable-next-line jsx-a11y/alt-text
+ <Image src={logoSrc} style={dynamicStyles.logo} />
  )}
 
  <View style={{ flex: 1 }}>
@@ -220,11 +240,9 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  {subtitle && <Text style={dynamicStyles.subtitle}>{subtitle}</Text>}
  </View>
 
- {format.showLogo && format.logoPosition.includes('right') && logoSrc && (
- <Image
- src={logoSrc}
- style={dynamicStyles.logo}
- />
+ {showRightLogo && logoSrc && (
+ // eslint-disable-next-line jsx-a11y/alt-text
+ <Image src={logoSrc} style={dynamicStyles.logo} />
  )}
  </View>
 
@@ -232,7 +250,7 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  {format.showGeneratedDate && (
  <View style={dynamicStyles.metadata}>
  <Text style={dynamicStyles.metadataItem}>
- Generated: {generatedAt.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi' })} {generatedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })}
+ Generated: {generatedDate.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi' })} {generatedDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })}
  </Text>
  <Text style={dynamicStyles.metadataItem}>
  Report: {format.name}
@@ -243,10 +261,15 @@ export function BaseTemplate({ title, subtitle, generatedAt, format, children }:
  {/* Main Content */}
  {children}
 
- {/* Footer */}
- {format.footerText && (
- <View style={dynamicStyles.footer}>
- <Text>{format.footerText}</Text>
+ {/* Fixed Footer with optional Page Numbers */}
+ {(format.footerText || format.showPageNumbers) && (
+ <View style={dynamicStyles.footer} fixed>
+ <Text>{format.footerText || ''}</Text>
+ {format.showPageNumbers && (
+ <Text
+ render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
+ />
+ )}
  </View>
  )}
  </Page>

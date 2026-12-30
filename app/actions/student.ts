@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { generateStudentId } from '@/lib/utils'
+import { verifyRoles } from '@/lib/auth-guard'
 
 // 1. Validation Schema
 const StudentSchema = z.object({
@@ -16,6 +17,10 @@ const StudentSchema = z.object({
 })
 
 export async function createStudent(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN', 'RECEPTIONIST'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  
  // 2. Extract Data
  const rawData = {
@@ -75,6 +80,10 @@ const StudentUpdateSchema = StudentSchema.extend({
 })
 
 export async function updateStudent(prevState: any, formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const rawData = {
  id: formData.get('id'),
  studentId: formData.get('studentId'),

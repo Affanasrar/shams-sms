@@ -12,9 +12,10 @@ function getWeekString(date: Date): string {
 }
 
 export async function GET(request: NextRequest) {
- // 🔒 Verify cron secret to prevent unauthorized access
+ // 🔒 Fail-closed: Verify cron secret is configured and matches
+ const cronSecret = process.env.CRON_SECRET
  const authHeader = request.headers.get('authorization')
- if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+ if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
  console.warn('⚠️ Unauthorized cron job access attempt on /api/cron/fees-reminder')
  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
  }
@@ -88,13 +89,39 @@ export async function GET(request: NextRequest) {
  let remindersFailed = 0
  let remindersSkipped = 0
 
+ // Deduplication: fetch students who already received a SENT reminder in the current week
+ const alreadySentThisWeek = await prisma.feeReminderLog.findMany({
+ where: {
+ studentId: { in: Array.from(feesByStudent.keys()) },
+ week: currentWeek,
+ status: 'SENT'
+ },
+ select: { studentId: true }
+ })
+ const alreadyRemindedSet = new Set(alreadySentThisWeek.map(r => r.studentId))
+
  for (const entry of feesByStudent.values()) {
  const { student, fees } = entry
  const feeIds = fees.map(f => f.id)
- const primaryFee = fees[0]
  const totalOutstanding = fees.reduce((sum, fee) => {
- return sum + (Number(fee.finalAmount) - Number(fee.paidAmount))
+ return sum + Math.max(0, Number(fee.finalAmount) - Number(fee.paidAmount))
  }, 0)
+
+ if (alreadyRemindedSet.has(student.id)) {
+ remindersSkipped++
+ console.log(`⏭️ Skipping fee reminder for ${student.name} (${student.studentId}): already reminded in ${currentWeek}.`)
+ reminderResults.push({
+ studentId: student.id,
+ studentName: student.name,
+ success: false,
+ skipped: true,
+ feeIds,
+ outstandingAmount: totalOutstanding,
+ weeklyReminderCount: 1,
+ error: `Already reminded in ${currentWeek}`
+ })
+ continue
+ }
 
  const earliestDueDate = fees.reduce((earliest, fee) => {
  return fee.dueDate < earliest ? fee.dueDate : earliest
@@ -162,7 +189,7 @@ Shams Commercial Institute`
           message,
           direction: 'OUTBOUND',
           status: finalStatus,
-          textbeeId: msgResponse.id || null,
+          textbeeId: msgResponse.channelUsed === 'WHATSAPP' ? null : (msgResponse.id || null),
           errorMsg: errorMessage,
           sentAt: msgResponse.success ? new Date() : null
         }

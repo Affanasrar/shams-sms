@@ -2,6 +2,7 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Switch } from "@/components/ui/switch"
 import { ArrowUpRight, CalendarDays } from "lucide-react"
 import { StatusBadge } from "@/components/ui/status-badge"
@@ -21,11 +22,13 @@ interface StudentTableProps {
 }
 
 export function StudentTable({ data }: StudentTableProps) {
+ const router = useRouter()
  const [currentPage, setCurrentPage] = useState(1)
  const pageSize = 25
 
- const totalPages = Math.ceil(data.length / pageSize)
- const startIndex = (currentPage - 1) * pageSize
+ const totalPages = Math.max(1, Math.ceil(data.length / pageSize))
+ const safePage = Math.min(currentPage, totalPages)
+ const startIndex = (safePage - 1) * pageSize
  const endIndex = Math.min(startIndex + pageSize, data.length)
  const currentData = data.slice(startIndex, endIndex)
 
@@ -113,7 +116,7 @@ export function StudentTable({ data }: StudentTableProps) {
  if (!response.ok) {
  throw new Error('Failed to update')
  }
- window.location.reload()
+ router.refresh()
  } catch (error) {
  console.error('Error updating SMS reminder setting:', error)
  alert('Failed to update SMS reminder setting')
@@ -149,18 +152,18 @@ export function StudentTable({ data }: StudentTableProps) {
 
  <div className="flex items-center gap-2">
  <button
- onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
- disabled={currentPage === 1}
+ onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+ disabled={safePage === 1}
  className="px-3 py-1.5 rounded-lg border border-border bg-card text-foreground disabled:opacity-40 text-xs font-medium transition hover:bg-muted"
  >
  Previous
  </button>
  <span className="text-xs font-medium px-2 text-foreground ">
- Page {currentPage} of {totalPages}
+ Page {safePage} of {totalPages}
  </span>
  <button
- onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
- disabled={currentPage >= totalPages}
+ onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+ disabled={safePage >= totalPages}
  className="px-3 py-1.5 rounded-lg border border-border bg-card text-foreground disabled:opacity-40 text-xs font-medium transition hover:bg-muted"
  >
  Next

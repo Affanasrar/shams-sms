@@ -75,11 +75,7 @@ export function SmsSender({ students, courseSlots, onSent }: Props) {
  [courseSlots, selectedCourse]
  )
 
- // Only reveal students when user has typed something OR picked a course filter
- const hasActiveFilter = searchQuery.trim().length > 0 || selectedCourse !== ''
-
  const filteredStudents = useMemo(() => {
- if (!hasActiveFilter) return []
  let list = students.filter(student => {
  if (!selectedCourseSlot) {
  if (!selectedCourse) return true
@@ -97,7 +93,7 @@ export function SmsSender({ students, courseSlots, onSent }: Props) {
  )
  }
  return list
- }, [selectedCourse, selectedCourseSlot, students, searchQuery, hasActiveFilter])
+ }, [selectedCourse, selectedCourseSlot, students, searchQuery])
 
  useEffect(() => {
  const ids = filteredStudents.map(s => s.id)
@@ -262,28 +258,35 @@ Shams Commercial Institute`
  }
 
  const fmt = (slot: CourseSlot) => {
- const fmt = (d: string) =>
- new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
- return `${fmt(slot.slot.startTime)}–${fmt(slot.slot.endTime)}`
+ const fmtTime = (d: string) =>
+ new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })
+ return `${fmtTime(slot.slot.startTime)}–${fmtTime(slot.slot.endTime)}`
  }
 
  const canSend = selectedCount > 0 && customMessage.trim().length > 0 && !sending
+ const channelLabel = channel === 'WHATSAPP' ? 'WhatsApp' : channel === 'SMS' ? 'SMS' : 'Message'
+ const deliveryFooter =
+ channel === 'WHATSAPP'
+ ? 'Messages delivered via WhatsApp · Personalized per recipient'
+ : channel === 'SMS'
+ ? 'Messages delivered via Textbee SMS · Personalized per recipient'
+ : 'Smart delivery (WhatsApp with Textbee SMS fallback) · Personalized per recipient'
 
  return (
  <div className="space-y-6">
  {/* ── Stats bar ───────────────────────────────────────── */}
  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
  {[
- { label: 'Total Students', value: students.length, color: 'indigo' },
- { label: 'Visible', value: visibleCount, color: 'sky' },
- { label: 'Selected', value: selectedCount, color: 'violet' },
- { label: 'Last Sent', value: results.filter(r => r.success).length, color: 'emerald' },
- ].map(({ label, value, color }) => (
+ { label: 'Total Students', value: students.length, textClass: 'text-indigo-600 dark:text-indigo-400' },
+ { label: 'Visible', value: visibleCount, textClass: 'text-sky-600 dark:text-sky-400' },
+ { label: 'Selected', value: selectedCount, textClass: 'text-violet-600 dark:text-violet-400' },
+ { label: 'Last Sent', value: results.filter(r => r.success).length, textClass: 'text-emerald-600 dark:text-emerald-400' },
+ ].map(({ label, value, textClass }) => (
  <div
  key={label}
- className={`rounded-2xl border bg-card p-4 text-center shadow-sm`}
+ className="rounded-2xl border bg-card p-4 text-center shadow-sm"
  >
- <p className={`text-2xl font-bold text-${color}-600 dark:text-${color}-400`}>{value}</p>
+ <p className={`text-2xl font-bold ${textClass}`}>{value}</p>
  <p className="mt-0.5 text-xs font-medium text-muted-foreground ">{label}</p>
  </div>
  ))}
@@ -561,17 +564,7 @@ Shams Commercial Institute`
 
  {/* Student rows */}
  <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
- {!hasActiveFilter ? (
- <div className="flex flex-col items-center justify-center gap-3 py-14 text-center px-6">
- <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 p-4">
- <MessageSquare size={22} className="text-indigo-500 dark:text-indigo-400" />
- </div>
- <div>
- <p className="text-sm font-semibold text-foreground ">Search or filter to find recipients</p>
- <p className="mt-1 text-xs text-muted-foreground ">Type a name or ID in the search box,<br />or select a course above.</p>
- </div>
- </div>
- ) : filteredStudents.length === 0 ? (
+ {filteredStudents.length === 0 ? (
  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center px-5">
  <div className="rounded-full bg-muted p-3">
  <MessageSquare size={20} className="text-muted-foreground" />
@@ -699,13 +692,13 @@ Shams Commercial Institute`
  ) : (
  <>
  <Send size={17} />
- Send SMS{selectedCount > 0 ? ` (${selectedCount})` : ''}
+ Send {channelLabel}{selectedCount > 0 ? ` (${selectedCount})` : ''}
  </>
  )}
  </button>
 
  <p className="text-center text-[11px] text-muted-foreground ">
- Messages delivered via Textbee · Personalized per recipient
+ {deliveryFooter}
  </p>
  </div>
  </div>

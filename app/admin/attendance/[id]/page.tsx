@@ -6,14 +6,14 @@ import { AttendanceViewer } from "./attendance-viewer"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
-export default async function AdminClassAttendance({ params }: { params: { id: string } }) {
+export default async function AdminClassAttendance({ params }: { params: Promise<{ id: string }> }) {
  const { id } = await params
  const { userId } = await auth()
 
  if (!userId) redirect("/sign-in")
 
  // Verify admin
- const user = await prisma.user.findFirst({ where: { clerkId: userId } })
+ const user = await prisma.user.findUnique({ where: { clerkId: userId } })
  if (!user || user.role !== 'ADMIN') redirect("/")
 
  // Get class details
@@ -24,7 +24,7 @@ export default async function AdminClassAttendance({ params }: { params: { id: s
  slot: { include: { room: true } },
  teacher: true,
  enrollments: {
- where: { status: 'ACTIVE' },
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } },
  include: { student: true },
  orderBy: { student: { name: 'asc' } }
  }

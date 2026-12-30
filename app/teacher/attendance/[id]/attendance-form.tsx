@@ -22,9 +22,27 @@ type Props = {
 }
 
 export function AttendanceForm({ classId, teacherId, enrollments }: Props) {
-  const [state, action, isPending] = useActionState<ActionState, FormData>(submitAttendance, initialState)
   const [localMessage, setLocalMessage] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
+  const swipeCleanupsRef = useRef<Map<string, () => void>>(new Map())
+
+  const wrappedSubmitAttendance = async (prevState: ActionState, formData: FormData): Promise<ActionState> => {
+    try {
+      return await submitAttendance(prevState, formData)
+    } finally {
+      setLocalMessage(null)
+    }
+  }
+
+  const [state, action, isPending] = useActionState<ActionState, FormData>(wrappedSubmitAttendance, initialState)
+
+  useEffect(() => {
+    const cleanups = swipeCleanupsRef.current
+    return () => {
+      cleanups.forEach((cleanup) => cleanup())
+      cleanups.clear()
+    }
+  }, [])
   
   // Default to PRESENT for everyone
   const [statuses, setStatuses] = useState<Record<string, string>>(() => {
@@ -56,6 +74,7 @@ export function AttendanceForm({ classId, teacherId, enrollments }: Props) {
       return
     }
 
+    setLocalError(null)
     setLocalMessage('Saving...')
     try { navigator.vibrate?.(8) } catch {}
   }
@@ -196,9 +215,16 @@ export function AttendanceForm({ classId, teacherId, enrollments }: Props) {
 
               <div 
                 ref={(el) => {
-                  const cleanup = attachSwipe(el, enr.student.id)
+                  const prevCleanup = swipeCleanupsRef.current.get(enr.student.id)
+                  if (prevCleanup) {
+                    prevCleanup()
+                    swipeCleanupsRef.current.delete(enr.student.id)
+                  }
                   if (el) {
-                    (el as any)._cleanup = cleanup
+                    const cleanup = attachSwipe(el, enr.student.id)
+                    if (cleanup) {
+                      swipeCleanupsRef.current.set(enr.student.id, cleanup)
+                    }
                   }
                 }}
                 className="relative p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 touch-pan-y select-none"
@@ -284,6 +310,11 @@ export function AttendanceForm({ classId, teacherId, enrollments }: Props) {
             {localMessage && (
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/50">
                 <CheckCircle2 size={18} /> {localMessage}
+              </div>
+            )}
+            {localError && (
+              <div className="flex items-center gap-2 text-sm font-bold text-rose-700 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 rounded-xl border border-rose-100 dark:border-rose-900/50">
+                <AlertCircle size={18} /> {localError}
               </div>
             )}
           </div>

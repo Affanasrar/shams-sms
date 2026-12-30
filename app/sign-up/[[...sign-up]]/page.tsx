@@ -21,7 +21,7 @@ export default function Page() {
  </div>
  </div>
  <div className="flex flex-1 items-center justify-center bg-card p-4 sm:p-8">
- <SignUp routing="hash" signInUrl="/sign-in" />
+ <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
  </div>
  </div>
  </div>

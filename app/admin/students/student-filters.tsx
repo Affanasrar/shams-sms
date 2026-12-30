@@ -3,7 +3,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Filter, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export function StudentFilters() {
  const router = useRouter()
@@ -11,23 +11,38 @@ export function StudentFilters() {
 
  const currentSearch = searchParams.get('q') || ''
  const [searchInput, setSearchInput] = useState(currentSearch)
+ const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
- // Handle search input change
+ useEffect(() => {
+ return () => {
+ if (debounceRef.current) clearTimeout(debounceRef.current)
+ }
+ }, [])
+
+ // Handle search input change with 300ms debounce
  function handleSearchChange(value: string) {
  setSearchInput(value)
+ if (debounceRef.current) clearTimeout(debounceRef.current)
+ debounceRef.current = setTimeout(() => {
  const params = new URLSearchParams(searchParams.toString())
  if (value && value.trim()) {
  params.set('q', value.trim())
  } else {
  params.delete('q')
  }
- router.push(`/admin/students?${params.toString()}`)
+ const qs = params.toString()
+ router.push(qs ? `/admin/students?${qs}` : '/admin/students')
+ }, 300)
  }
 
- // Clear all filters
+ // Clear search filter while preserving other params (e.g., date range)
  function handleClearFilters() {
+ if (debounceRef.current) clearTimeout(debounceRef.current)
  setSearchInput('')
- router.push('/admin/students')
+ const params = new URLSearchParams(searchParams.toString())
+ params.delete('q')
+ const qs = params.toString()
+ router.push(qs ? `/admin/students?${qs}` : '/admin/students')
  }
 
  return (

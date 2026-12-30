@@ -250,7 +250,7 @@ export function AttendanceReport({ data, generatedAt, format }: AttendanceReport
  <View style={dynamicStyles.infoColumn}>
  <Text style={dynamicStyles.infoLabel}>Teacher:</Text>
  <Text style={dynamicStyles.infoValue}>
- {data.teacher ? `${data.teacher.firstName} ${data.teacher.lastName}` : 'Not assigned'}
+ {data.teacher ? ([data.teacher.firstName, data.teacher.lastName].filter(Boolean).join(' ') || 'Not assigned') : 'Not assigned'}
  </Text>
  <Text style={dynamicStyles.infoLabel}>Report Period:</Text>
  <Text style={dynamicStyles.infoValue}>{data.monthName} {data.year}</Text>
@@ -273,61 +273,66 @@ export function AttendanceReport({ data, generatedAt, format }: AttendanceReport
  <View style={dynamicStyles.section}>
  <Text style={dynamicStyles.sectionTitle}>Monthly Attendance Record</Text>
 
- {/* Table Header */}
+ {/* Table Header — dynamic date column width prevents A4 landscape overflow on 20+ day months */}
  <View style={dynamicStyles.tableHeader}>
- {/* Increased margin and fixed width for the gap */}
- <View style={{ width: 80, marginRight: 20 }}>
+ <View style={{ width: 68, marginRight: 6 }}>
  <Text style={dynamicStyles.tableHeaderText}>ID</Text>
  </View>
- <View style={{ width: 140 }}>
+ <View style={{ width: 105, marginRight: 4 }}>
  <Text style={dynamicStyles.tableHeaderText}>Student Name</Text>
  </View>
- <View style={{ width: 100 }}>
+ <View style={{ width: 85, marginRight: 4 }}>
  <Text style={dynamicStyles.tableHeaderText}>Father Name</Text>
  </View>
- {sortedDates.map(date => (
- <View key={date} style={{ width: 30, alignItems: 'center' }}>
+ {sortedDates.map(date => {
+ const dayStr = date.split('-')[2] || String(new Date(`${date}T12:00:00Z`).getUTCDate())
+ const colWidth = sortedDates.length > 15 ? Math.max(14, Math.floor(420 / sortedDates.length)) : 24
+ return (
+ <View key={date} style={{ width: colWidth, alignItems: 'center' }}>
  <Text style={dynamicStyles.tableHeaderText}>
- {new Date(date).getDate()}
+ {parseInt(dayStr, 10)}
  </Text>
  </View>
- ))}
- <View style={{ width: 50, alignItems: 'center' }}>
- <Text style={dynamicStyles.tableHeaderText}>Total</Text>
+ )
+ })}
+ <View style={{ width: 38, alignItems: 'center' }}>
+ <Text style={dynamicStyles.tableHeaderText}>Pres</Text>
  </View>
- <View style={{ width: 50, alignItems: 'center' }}>
+ <View style={{ width: 38, alignItems: 'center' }}>
  <Text style={dynamicStyles.tableHeaderText}>%</Text>
  </View>
  </View>
 
  {/* Table Rows */}
- {data.students.map((student, index) => (
+ {data.students.map((student, index) => {
+ const colWidth = sortedDates.length > 15 ? Math.max(14, Math.floor(420 / sortedDates.length)) : 24
+ return (
  <View key={student.id} style={[dynamicStyles.tableRow, index % 2 === 1 ? dynamicStyles.tableRowAlt : {}]}>
- {/* Matches Header spacing for alignment */}
- <View style={{ width: 80, marginRight: 20 }}>
+ <View style={{ width: 68, marginRight: 6 }}>
  <Text style={dynamicStyles.tableCell}>{student.studentId}</Text>
  </View>
- <View style={{ width: 140 }}>
+ <View style={{ width: 105, marginRight: 4 }}>
  <Text style={dynamicStyles.tableCell}>{student.name}</Text>
  </View>
- <View style={{ width: 100 }}>
+ <View style={{ width: 85, marginRight: 4 }}>
  <Text style={dynamicStyles.tableCell}>{student.fatherName}</Text>
  </View>
  {sortedDates.map(date => (
- <View key={date} style={{ width: 30, alignItems: 'center' }}>
+ <View key={date} style={{ width: colWidth, alignItems: 'center' }}>
  <Text style={getStatusStyle(student.attendance[date])}>
  {getStatusText(student.attendance[date])}
  </Text>
  </View>
  ))}
- <View style={{ width: 50, alignItems: 'center' }}>
+ <View style={{ width: 38, alignItems: 'center' }}>
  <Text style={dynamicStyles.tableCell}>{student.summary.presentDays}</Text>
  </View>
- <View style={{ width: 50, alignItems: 'center' }}>
+ <View style={{ width: 38, alignItems: 'center' }}>
  <Text style={dynamicStyles.tableCell}>{student.summary.attendancePercentage}%</Text>
  </View>
  </View>
- ))}
+ )
+ })}
  </View>
 
  {/* Legend */}

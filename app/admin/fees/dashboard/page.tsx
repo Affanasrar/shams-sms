@@ -20,31 +20,48 @@ type SummaryData = {
 export default function FeesDashboardPage() {
  const [summaryData, setSummaryData] = useState<SummaryData | null>(null)
  const [loading, setLoading] = useState(true)
+ const [error, setError] = useState<string | null>(null)
 
- const fetchSummaryData = async () => {
+ const fetchSummaryData = async (signal?: AbortSignal) => {
  try {
- const response = await fetch('/api/admin/fees/summary')
+ const response = await fetch('/api/admin/fees/summary', { signal })
  if (response.ok) {
  const data = await response.json()
  setSummaryData(data)
+ setError(null)
+ } else {
+ setError('Failed to load fees overview.')
  }
- } catch (error) {
- console.error('Failed to fetch fees summary:', error)
+ } catch (err) {
+ if ((err as Error)?.name !== 'AbortError') {
+ console.error('Failed to fetch fees summary:', err)
+ setError('Unable to reach the server. Please try again.')
+ }
  } finally {
+ if (!signal?.aborted) {
  setLoading(false)
+ }
  }
  }
 
  useEffect(() => {
+ const controller = new AbortController()
+ fetchSummaryData(controller.signal)
+
+ // Poll every 30 seconds only when tab is visible
+ const interval = setInterval(() => {
+ if (typeof document === 'undefined' || !document.hidden) {
  fetchSummaryData()
+ }
+ }, 30000)
 
- // Poll every 30 seconds for real-time updates
- const interval = setInterval(fetchSummaryData, 30000)
-
- return () => clearInterval(interval)
+ return () => {
+ controller.abort()
+ clearInterval(interval)
+ }
  }, [])
 
- if (loading || !summaryData) {
+ if (loading) {
  return (
  <div className="space-y-6">
  <div className="rounded-3xl border bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-8 text-white shadow-xl">
@@ -60,6 +77,28 @@ export default function FeesDashboardPage() {
  </div>
  </div>
  </div>
+ </div>
+ </div>
+ )
+ }
+
+ if (error || !summaryData) {
+ return (
+ <div className="space-y-6">
+ <div className="rounded-3xl border bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-8 text-white shadow-xl">
+ <p className="text-xs uppercase tracking-[0.3em] text-white/55">Fees</p>
+ <h1 className="text-3xl font-semibold">Fee Dashboard</h1>
+ <p className="mt-2 text-sm text-rose-300">{error || 'Unable to load fees summary.'}</p>
+ <button
+ onClick={() => {
+ setLoading(true)
+ setError(null)
+ fetchSummaryData()
+ }}
+ className="mt-4 rounded-xl bg-white/15 px-4 py-2 text-sm font-medium text-white hover:bg-white/25 transition"
+ >
+ Retry
+ </button>
  </div>
  </div>
  )

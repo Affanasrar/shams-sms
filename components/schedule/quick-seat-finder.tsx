@@ -125,7 +125,12 @@ export function QuickSeatFinder({
         })
 
         const start = new Date(a.slot.startTime)
-        const startHour = start.getHours()
+        const pktHourStr = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          hourCycle: 'h23',
+          timeZone: 'Asia/Karachi'
+        }).format(start)
+        const startHour = parseInt(pktHourStr, 10)
 
         // Time window classification
         let timeWindow = 'OTHER'

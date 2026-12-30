@@ -103,7 +103,8 @@ export function FeeRow({
  {/* Actions */}
  <td className="px-6 py-4">
  <div className="flex items-center justify-end gap-2">
- {/* 1-Click WhatsApp PDF Voucher Button */}
+ {/* 1-Click WhatsApp PDF Voucher Button — only for unpaid/partial fees */}
+ {remainingAmount > 0 && (
  <button
  onClick={handleSendVoucher}
  disabled={sendingVoucher}
@@ -113,6 +114,7 @@ export function FeeRow({
  {sendingVoucher ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
  {sendingVoucher ? 'Sending PDF…' : 'Voucher (PDF)'}
  </button>
+ )}
 
  {transactions.length > 0 && (
  <button
@@ -124,7 +126,13 @@ export function FeeRow({
  History ({transactions.length})
  </button>
  )}
+ {remainingAmount > 0 ? (
  <CollectButton feeId={feeId} adminId={adminId} remainingAmount={remainingAmount} />
+ ) : (
+ <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+ <CheckCircle2 size={13} /> Paid
+ </span>
+ )}
  </div>
  </td>
  </tr>
@@ -146,7 +154,7 @@ export function FeeRow({
  className="flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-2.5"
  >
  <div className="flex items-center gap-3">
- <div className="h-2 w-2 rounded-full bg-emerald-50 dark:bg-emerald-950/400 shrink-0" />
+ <div className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
  <div>
  <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
  PKR {t.amount.toLocaleString()} collected

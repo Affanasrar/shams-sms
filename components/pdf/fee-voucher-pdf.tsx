@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
  color: '#dc2626',
  },
  instructionsBox: {
- backgroundColor: '#fffbebf1',
+ backgroundColor: '#fffbeb',
  borderWidth: 1,
  borderColor: '#fde68a',
  borderRadius: 8,
@@ -297,12 +297,14 @@ export type FeeVoucherPdfProps = {
 
 export function FeeVoucherPdf({
  voucherNo, issueDate, dueDate, cycleMonth,
- student, course, financials
+ student, course, financials, institution
 }: FeeVoucherPdfProps) {
  const formatPkr = (num: number) => `PKR ${num.toLocaleString('en-PK')}`
 
- const instAddress = '27-28, Shoe Market, Al Burhan Arcade, Nishtar Rd, near Bagh-e-Halar Hall, Garden West, Karachi.'
- const instPhone = '0329 9955575'
+ const instName = (institution?.name || 'SHAMS COMMERCIAL INSTITUTE').toUpperCase()
+ const instAddress = institution?.address || '27-28, Shoe Market, Al Burhan Arcade, Nishtar Rd, near Bagh-e-Halar Hall, Garden West, Karachi.'
+ const instPhone = institution?.phone || '0329 9955575'
+ const voucherStatus = financials.remainingAmount <= 0 ? 'PAID' : financials.paidAmount > 0 ? 'PARTIAL' : 'UNPAID'
 
  return (
  <Document>
@@ -310,9 +312,10 @@ export function FeeVoucherPdf({
  {/* Top Header Banner */}
  <View style={styles.headerContainer}>
  <View style={styles.headerLeft}>
+ {/* eslint-disable-next-line jsx-a11y/alt-text */}
  {logoBase64 && <Image src={logoBase64} style={styles.logoImage} />}
  <View>
- <Text style={styles.institutionTitle}>SHAMS COMMERCIAL INSTITUTE</Text>
+ <Text style={styles.institutionTitle}>{instName}</Text>
  <Text style={styles.institutionSubtitle}>{instAddress}{'\n'}Ph: {instPhone}</Text>
  </View>
  </View>
@@ -381,8 +384,8 @@ export function FeeVoucherPdf({
  </View>
  <View style={styles.cardRow}>
  <Text style={styles.cardRowLabel}>Voucher Status:</Text>
- <Text style={financials.remainingAmount <= 0 ? styles.statusPaid : styles.statusUnpaid}>
- {financials.remainingAmount <= 0 ? 'PAID' : 'UNPAID'}
+ <Text style={voucherStatus === 'PAID' ? styles.statusPaid : styles.statusUnpaid}>
+ {voucherStatus}
  </Text>
  </View>
  </View>

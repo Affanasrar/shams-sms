@@ -3,7 +3,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Filter, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 type Props = {
  courses: { id: string; name: string }[]
@@ -18,6 +18,13 @@ export function EnrollmentFilters({ courses, slots }: Props) {
  const currentSlot = searchParams.get('slotId') || ''
  const currentSearch = searchParams.get('search') || ''
  const [searchInput, setSearchInput] = useState(currentSearch)
+ const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+ useEffect(() => {
+ return () => {
+ if (debounceRef.current) clearTimeout(debounceRef.current)
+ }
+ }, [])
 
  // Update the URL when a dropdown is changed
  function handleFilterChange(key: string, value: string) {
@@ -34,9 +41,11 @@ export function EnrollmentFilters({ courses, slots }: Props) {
  router.push(`/admin/enrollment?${params.toString()}`)
  }
 
- // Handle search input change
+ // Debounced search input change
  function handleSearchChange(value: string) {
  setSearchInput(value)
+ if (debounceRef.current) clearTimeout(debounceRef.current)
+ debounceRef.current = setTimeout(() => {
  const params = new URLSearchParams(searchParams.toString())
  if (value && value.trim()) {
  params.set('search', value.trim())
@@ -44,6 +53,7 @@ export function EnrollmentFilters({ courses, slots }: Props) {
  params.delete('search')
  }
  router.push(`/admin/enrollment?${params.toString()}`)
+ }, 300)
  }
 
  return (

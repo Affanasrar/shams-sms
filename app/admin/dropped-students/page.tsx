@@ -114,12 +114,12 @@ export default async function DroppedStudentsPage(props: Props) {
  _count: true
  })
 
- // Count by course
- const droppedByCourse = await prisma.enrollment.groupBy({
- by: ['courseOnSlotId'],
+ // Count distinct courses affected (not slot assignments)
+ const droppedCourses = await prisma.enrollment.findMany({
  where: { status: 'DROPPED' },
- _count: true
+ select: { courseOnSlot: { select: { courseId: true } } }
  })
+ const uniqueDroppedCoursesCount = new Set(droppedCourses.map(d => d.courseOnSlot.courseId)).size
 
  // Count drop reasons
  const adminDropCount = rows.filter(r => r.dropReason === 'admin').length
@@ -156,7 +156,7 @@ export default async function DroppedStudentsPage(props: Props) {
 
  <div className="card-surface p-5 ">
  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Courses Affected</p>
- <p className="text-3xl font-bold text-foreground ">{droppedByCourse.length}</p>
+ <p className="text-3xl font-bold text-foreground ">{uniqueDroppedCoursesCount}</p>
  <p className="text-xs text-muted-foreground mt-2">With dropped students</p>
  </div>
 

@@ -81,10 +81,15 @@ export async function POST(request: Request) {
  try {
  const allFees = student.enrollments.flatMap(enrollment => enrollment.fees || [])
  const recentFee = allFees.sort((a, b) => b.dueDate.getTime() - a.dueDate.getTime())[0]
- const totalOutstanding = allFees.reduce((sum, fee) => sum + Number(fee.finalAmount), 0)
+ const totalOutstanding = allFees.reduce(
+ (sum, fee) => sum + Math.max(0, Number(fee.finalAmount) - Number(fee.paidAmount)),
+ 0
+ )
  const primaryCourse = student.enrollments[0]?.courseOnSlot?.course?.name || 'Enrolled Course'
  const dueDateStr = recentFee ? recentFee.dueDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
- const feeAmount = recentFee ? Number(recentFee.finalAmount) : totalOutstanding
+ const feeAmount = recentFee
+ ? Math.max(0, Number(recentFee.finalAmount) - Number(recentFee.paidAmount))
+ : totalOutstanding
  const todayStr = new Date().toLocaleDateString('en-PK', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Karachi' })
 
  let message = ''
@@ -146,7 +151,7 @@ Shams Commercial Institute`
  message,
  direction: 'OUTBOUND',
  status: finalStatus,
- textbeeId: msgResponse.id || null,
+ textbeeId: msgResponse.channelUsed === 'WHATSAPP' ? null : (msgResponse.id || null),
  errorMsg: msgResponse.error || null,
  sentAt: msgResponse.success ? new Date() : null
  }

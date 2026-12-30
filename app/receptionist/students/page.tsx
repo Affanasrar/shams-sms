@@ -3,20 +3,21 @@ import { PageLayout } from '@/components/ui'
 import { ReceptionistStudentList } from '@/components/receptionist/receptionist-student-list'
 import { ReceptionistSummaryGrid } from '@/components/receptionist/receptionist-summary-grid'
 import { Users, UserPlus, CalendarClock, BadgeCheck } from 'lucide-react'
+import { requireReceptionistRole } from '@/lib/auth-utils'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ReceptionistStudentsPage() {
+ await requireReceptionistRole()
+
  const students = await prisma.student.findMany({
  orderBy: { admission: 'desc' }
  })
 
+ const cutoff = new Date()
+ cutoff.setDate(cutoff.getDate() - 30)
  const smsEnabled = students.filter((student) => student.smsReminderEnabled).length
- const recentAdmissions = students.filter((student) => {
- const admission = new Date(student.admission)
- const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
- return admission >= cutoff
- }).length
+ const recentAdmissions = students.filter((student) => new Date(student.admission) >= cutoff).length
 
  const safeStudents = students.map((student) => ({
  ...student,

@@ -129,20 +129,31 @@ export function SlotCard({ data, teachers, slotOccupancy }: Props & { slotOccupa
 
  {/* Teacher Edit Modal */}
  {isEditingTeacher && (
- <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+ <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
  <div className="bg-card border border-border rounded-lg p-6 max-w-md w-full shadow-xl">
  <h3 className="text-lg font-semibold mb-4 text-foreground ">Change Teacher for {data.course.name}</h3>
- <form action={changeTeacherForm} className="space-y-4">
+ <form
+ action={async (fd) => {
+ try {
+ await changeTeacherForm(fd)
+ setIsEditingTeacher(false)
+ } catch (err) {
+ alert(err instanceof Error ? err.message : 'Failed to change teacher')
+ }
+ }}
+ className="space-y-4"
+ >
  <input type="hidden" name="assignmentId" value={data.id} />
  <div>
  <label className="block text-sm font-medium text-foreground mb-2">Select New Teacher</label>
  <select
  name="teacherId"
- className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+ defaultValue={data.teacher?.id || ''}
+ className="w-full px-3 py-2 border border-border bg-card text-foreground rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
  required
  >
  <option value="">-- Choose Teacher --</option>
- {teachers.map((teacher: any) => (
+ {teachers.map((teacher: { id: string; firstName: string | null; lastName: string | null }) => (
  <option key={teacher.id} value={teacher.id}>
  {teacher.firstName} {teacher.lastName}
  </option>

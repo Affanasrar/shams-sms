@@ -96,12 +96,12 @@ export default function ActivitiesClient({ initialActivities }: Props) {
  <div
  className={`w-3 h-3 rounded-full mt-1.5 flex-shrink-0 ${
  activity.type === 'fee'
- ? 'bg-emerald-50 dark:bg-emerald-950/400'
+ ? 'bg-emerald-500'
  : activity.type === 'drop'
- ? 'bg-rose-50 dark:bg-rose-950/400'
+ ? 'bg-rose-500'
  : activity.type === 'expense'
- ? 'bg-amber-50 dark:bg-amber-950/400'
- : 'bg-indigo-50 dark:bg-indigo-950/400'
+ ? 'bg-amber-500'
+ : 'bg-indigo-500'
  }`}
  />
  <div className="flex-1 min-w-0">
@@ -113,7 +113,8 @@ export default function ActivitiesClient({ initialActivities }: Props) {
  year: 'numeric',
  hour: '2-digit',
  minute: '2-digit',
- hour12: true
+ hour12: true,
+ timeZone: 'Asia/Karachi'
  })}
  {activity.userName && ` • By: ${activity.userName}`}
  </p>

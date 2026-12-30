@@ -49,9 +49,11 @@ export async function generateStudentId(prisma: any): Promise<string> {
   
   let nextNumber = 1
   if (lastStudent) {
-    // Extract the sequential number from the last student ID
-    const lastNumber = parseInt(lastStudent.studentId.split('-')[2])
-    nextNumber = lastNumber + 1
+    // Extract the sequential number from the last student ID safely
+    const parsed = parseInt(lastStudent.studentId.split('-')[2] ?? '', 10)
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      nextNumber = parsed + 1
+    }
   }
   
   // Format as 3-digit number with leading zeros

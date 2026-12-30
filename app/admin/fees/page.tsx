@@ -1,10 +1,10 @@
 // app/admin/fees/page.tsx
 import prisma from '@/lib/prisma'
 import Link from 'next/link'
-import { CollectButton } from './collect-button'
 import { FeeRow } from './fee-row'
-import { ArrowLeft, LayoutDashboard, Percent, Search, Clock, DollarSign, CheckCircle, FileText } from 'lucide-react'
+import { ArrowLeft, LayoutDashboard, Percent, Search, CheckCircle } from 'lucide-react'
 import { Prisma } from '@prisma/client'
+import { requireAdminRole } from '@/lib/auth-utils'
 
 type Props = {
  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
@@ -52,33 +52,19 @@ export default async function FeesPage(props: Props) {
  orderBy: { date: 'desc' }
  }
  },
- orderBy: { dueDate: 'desc' }
+ orderBy: { dueDate: 'desc' },
+ take: 200
  })
 
- const totalPendingAmount = dueFees.reduce(
- (sum, fee) => sum + (Number(fee.finalAmount) - Number(fee.paidAmount)),
- 0
- )
-
- const totalCollectedAmount = dueFees.reduce(
- (sum, fee) => sum + Number(fee.paidAmount),
- 0
- )
-
- let admin = await prisma.user.findFirst({ where: { role: 'ADMIN' }})
- if (!admin) {
- admin = await prisma.user.create({
- data: {
- firstName: "Super", 
- lastName: "Admin",
- email: "admin@shams.com",
- role: 'ADMIN',
- clerkId: "manual_admin_001",
- }
- })
- }
- 
+ const admin = await requireAdminRole()
  const adminId = admin.id
+
+ const buildTabHref = (targetFilter: string) => {
+ const params = new URLSearchParams({ filter: targetFilter })
+ if (studentId) params.set('studentId', studentId)
+ if (search && search.trim()) params.set('search', search.trim())
+ return `/admin/fees?${params.toString()}`
+ }
 
  function formatTimingLabel(fee: (typeof dueFees)[number]) {
  const slot = fee.enrollment?.courseOnSlot.slot
@@ -144,7 +130,7 @@ export default async function FeesPage(props: Props) {
  {/* Filter Tabs */}
  <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm">
  <Link
- href={`/admin/fees?filter=pending${search ? `&search=${search}` : ''}`}
+ href={buildTabHref('pending')}
  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
  filter === 'pending'
  ? 'bg-slate-900 text-white dark:bg-indigo-600'
@@ -154,7 +140,7 @@ export default async function FeesPage(props: Props) {
  Pending Fees ({filter === 'pending' ? dueFees.length : 'Unpaid'})
  </Link>
  <Link
- href={`/admin/fees?filter=all${search ? `&search=${search}` : ''}`}
+ href={buildTabHref('all')}
  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
  filter === 'all'
  ? 'bg-slate-900 text-white dark:bg-indigo-600'
@@ -164,7 +150,7 @@ export default async function FeesPage(props: Props) {
  All Records & History
  </Link>
  <Link
- href={`/admin/fees?filter=paid${search ? `&search=${search}` : ''}`}
+ href={buildTabHref('paid')}
  className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
  filter === 'paid'
  ? 'bg-slate-900 text-white dark:bg-indigo-600'
@@ -177,6 +163,8 @@ export default async function FeesPage(props: Props) {
 
  {/* Search Input */}
  <form className="relative flex-1 max-w-md">
+ <input type="hidden" name="filter" value={filter} />
+ {studentId && <input type="hidden" name="studentId" value={studentId} />}
  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
  <input
  type="text"

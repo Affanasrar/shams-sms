@@ -47,7 +47,13 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
  const [drawerOpen, setDrawerOpen] = useState(false)
  const pathname = usePathname()
 
- const isActive = (href: string) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/'))
+ const isActive = (href: string) => {
+ if (pathname === href) return true
+ if (href === '/admin') return false
+ // Avoid highlighting /admin/students when on /admin/students/cleanup
+ if (href === '/admin/students' && pathname.startsWith('/admin/students/cleanup')) return false
+ return pathname.startsWith(href + '/')
+ }
 
  return (
  <>
@@ -72,7 +78,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
  </div>
  <div className="flex items-center gap-2">
  <ThemeToggle />
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  </div>
  </div>
  </header>
@@ -106,7 +112,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
  onClick={() => setDrawerOpen(false)}
  className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-colors ${
  active
- ? 'bg-indigo-50 dark:bg-indigo-950/400/20 text-white'
+ ? 'bg-indigo-500/20 text-white'
  : 'text-slate-300 hover:bg-card/10 hover:text-white'
  }`}
  >
@@ -122,7 +128,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
  <div className="p-4 border-t border-white/10">
  <div className="flex items-center justify-between">
  <div className="flex items-center gap-3">
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  <div className="text-sm">
  <div className="font-medium text-white">Admin</div>
  <div className="text-xs text-muted-foreground">Account access</div>

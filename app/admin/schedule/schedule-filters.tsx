@@ -428,7 +428,7 @@ export function ScheduleFilters({ courses, teachers, slots, rawAssignments, room
                       <div className="flex-1 text-left">
                         <h2 className="text-lg font-bold text-foreground">{course.name}</h2>
                         <p className="text-sm text-muted-foreground mt-1">
-                          Duration: {course.durationMonths} months • Fee: ${course.baseFee.toString()} ({course.feeType})
+                          Duration: {course.durationMonths} months • Fee: PKR {Number(course.baseFee).toLocaleString()} ({course.feeType})
                         </p>
                       </div>
                       <div className="flex items-center gap-4">
@@ -450,7 +450,7 @@ export function ScheduleFilters({ courses, teachers, slots, rawAssignments, room
                       <div className="p-6 border-t border-border">
                         {course.slotAssignments.length > 0 ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {course.slotAssignments
+                            {[...course.slotAssignments]
                               .sort((a, b) => {
                                 const timeA = new Date(a.slot.startTime).getTime()
                                 const timeB = new Date(b.slot.startTime).getTime()

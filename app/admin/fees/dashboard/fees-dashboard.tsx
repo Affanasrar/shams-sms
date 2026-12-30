@@ -2,6 +2,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { CalendarIcon, Search, Filter, Download, X, Sparkles } from 'lucide-react'
 
 type Course = {
@@ -43,7 +44,16 @@ export function FeesDashboard({ courses }: Props) {
  const [loading, setLoading] = useState(false)
  const [useCustomDateRange, setUseCustomDateRange] = useState(false)
  const [currentPage, setCurrentPage] = useState(1)
+ const [debouncedSearch, setDebouncedSearch] = useState('')
  const pageSize = 25
+
+ useEffect(() => {
+ const timer = setTimeout(() => {
+ setDebouncedSearch(searchTerm)
+ setCurrentPage(1)
+ }, 300)
+ return () => clearTimeout(timer)
+ }, [searchTerm])
 
  const months = [
  'January', 'February', 'March', 'April', 'May', 'June',
@@ -65,7 +75,7 @@ export function FeesDashboard({ courses }: Props) {
 
  if (selectedCourse) params.append('courseId', selectedCourse)
  if (selectedStatus) params.append('status', selectedStatus)
- if (searchTerm) params.append('search', searchTerm)
+ if (debouncedSearch) params.append('search', debouncedSearch)
 
  const response = await fetch(`/api/admin/fees/dashboard?${params}`)
  if (response.ok) {
@@ -96,13 +106,17 @@ export function FeesDashboard({ courses }: Props) {
 
  loadFeesData()
 
- const interval = setInterval(loadFeesData, 30000)
+ const interval = setInterval(() => {
+ if (typeof document === 'undefined' || !document.hidden) {
+ loadFeesData()
+ }
+ }, 30000)
 
  return () => {
  cancelled = true
  clearInterval(interval)
  }
- }, [selectedMonth, selectedYear, selectedCourse, selectedStatus, useCustomDateRange, searchTerm, startDate, endDate])
+ }, [selectedMonth, selectedYear, selectedCourse, selectedStatus, useCustomDateRange, debouncedSearch, startDate, endDate])
 
  const handleSearch = () => {
  void fetchFeesData()
@@ -116,9 +130,11 @@ export function FeesDashboard({ courses }: Props) {
  setSelectedCourse('')
  setSelectedStatus('')
  setSearchTerm('')
+ setDebouncedSearch('')
  setStartDate('')
  setEndDate('')
  setUseCustomDateRange(false)
+ setCurrentPage(1)
  }
 
  const getStatusBadge = (status: string) => {
@@ -359,7 +375,7 @@ export function FeesDashboard({ courses }: Props) {
  </div>
  ) : (
  <>
- <div className="w-full">
+ <div className="w-full overflow-x-auto">
  <table className="w-full text-xs text-left">
  <thead className="bg-muted border-b border-border text-muted-foreground font-semibold uppercase tracking-wider">
  <tr>
@@ -372,7 +388,7 @@ export function FeesDashboard({ courses }: Props) {
  </tr>
  </thead>
  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
- {feesData.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((fee, index) => (
+ {feesData.slice((Math.min(currentPage, Math.max(1, Math.ceil(feesData.length / pageSize))) - 1) * pageSize, Math.min(currentPage, Math.max(1, Math.ceil(feesData.length / pageSize))) * pageSize).map((fee, index) => (
  <tr key={`${fee.studentId}-${index}`} className="hover:bg-muted transition">
  {/* Student Info */}
  <td className="px-3.5 py-3">
@@ -424,12 +440,12 @@ export function FeesDashboard({ courses }: Props) {
 
  {/* Action */}
  <td className="px-3.5 py-3 text-right whitespace-nowrap">
- <a
+ <Link
  href={`/admin/fees?studentId=${fee.studentDbId}`}
  className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl transition font-semibold text-xs shadow-sm"
  >
  Collect Fee
- </a>
+ </Link>
  </td>
  </tr>
  ))}

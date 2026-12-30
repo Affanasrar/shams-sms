@@ -5,9 +5,10 @@ import { getFeeForStudent } from '@/lib/course-fees'
 
 // Function name must be GET (uppercase)
 export async function GET(request: NextRequest) {
- // 🔒 Verify cron secret to prevent unauthorized access
+ // 🔒 Fail-closed: Verify cron secret is configured and matches
+ const cronSecret = process.env.CRON_SECRET
  const authHeader = request.headers.get('authorization')
- if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+ if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
  console.warn('⚠️ Unauthorized cron job access attempt on /api/cron/fees')
  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
  }
@@ -19,8 +20,8 @@ export async function GET(request: NextRequest) {
  const currentYear = now.getFullYear()
  const currentMonth = now.getMonth() // 0-based
 
- // Create cycle date for current month (1st of current month)
- const cycleDate = new Date(currentYear, currentMonth, 1)
+ // Create cycle date for current month (1st of current month in UTC midnight)
+ const cycleDate = new Date(Date.UTC(currentYear, currentMonth, 1))
 
  console.log(`📅 Processing current month fees for: ${cycleDate.toISOString().split('T')[0]}`)
 
@@ -120,15 +121,6 @@ export async function GET(request: NextRequest) {
  continue
  }
 
- // ⭐ CRITICAL: Only process fees for the CURRENT MONTH
- const expectedCycleMonth = new Date(joiningDate.getFullYear(), joiningDate.getMonth() + monthsDiff, 1)
- 
- if (expectedCycleMonth.getFullYear() !== currentYear || expectedCycleMonth.getMonth() !== currentMonth) {
- console.log(`⏭️ Skipped ${enrollment.student.name} - Not due this month (Month ${monthNumber} cycles in different month)`)
- feesSkipped++
- continue
- }
-
  // Calculate due date based on student's joining date
  const joiningDay = joiningDate.getDate()
  let dueDate = new Date(currentYear, currentMonth, joiningDay)
@@ -184,9 +176,10 @@ export async function GET(request: NextRequest) {
  }
  }
 
- // Create the current month fee
- const baseAmount = studentFee - discountAmount
+ // Create the current month fee (clamped at 0 so discounts never produce negative fees)
+ const baseAmount = Math.max(0, studentFee - discountAmount)
  
+ // Use upsert with no-op update so an existing/partially-paid fee is never overwritten on race
  await prisma.fee.upsert({
  where: {
  enrollmentId_cycleDate: {
@@ -206,14 +199,7 @@ export async function GET(request: NextRequest) {
  status: 'UNPAID',
  discountId: discountId
  },
- update: {
- amount: studentFee,
- discountAmount: discountAmount,
- rolloverAmount: rolloverAmount,
- finalAmount: baseAmount,
- dueDate: dueDate,
- discountId: discountId
- }
+ update: {}
  })
 
  const dueIsToday = dueDateAtMidnight.getTime() === nowAtMidnight.getTime()

@@ -87,7 +87,7 @@ export function ReceptionistStudentList({ students }: ReceptionistStudentListPro
  <tr>
  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Student ID</th>
  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Name</th>
- <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Father's name</th>
+ <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Father&apos;s name</th>
  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Phone</th>
  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-[0.22em]">Admission</th>
  </tr>

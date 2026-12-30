@@ -1,15 +1,15 @@
 // app/api/admin/attendance/reports/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { verifyAdminApiRole } from '@/lib/auth-utils'
+import { verifyRoles } from '@/lib/auth-guard'
 
 export async function GET(request: NextRequest) {
- // ✅ ROLE VERIFICATION: Verify admin access
- const { isAdmin } = await verifyAdminApiRole()
- if (!isAdmin) {
+ // ✅ ROLE VERIFICATION: Allow ADMIN, or TEACHER for their own assigned class
+ const authCheck = await verifyRoles(['ADMIN', 'TEACHER'])
+ if (!authCheck.authorized) {
  return NextResponse.json(
- { error: 'Forbidden: Admin access required' },
- { status: 403 }
+ { error: authCheck.error },
+ { status: authCheck.status }
  )
  }
  try {
@@ -46,6 +46,10 @@ export async function GET(request: NextRequest) {
 
  if (!classData) {
  return NextResponse.json({ error: 'Class not found' }, { status: 404 })
+ }
+
+ if (authCheck.user.role === 'TEACHER' && classData.teacherId !== authCheck.user.id) {
+ return NextResponse.json({ error: 'Forbidden: Not assigned to this class' }, { status: 403 })
  }
 
  // Get start and end dates for the month

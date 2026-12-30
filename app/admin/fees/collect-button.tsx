@@ -44,11 +44,15 @@ export function CollectButton({ feeId, adminId, remainingAmount }: { feeId: stri
  setLoading(false)
  }
 
- const quickAmounts = [
+ const quickAmounts = Array.from(
+ new Set(
+ [
  Math.min(remainingAmount, Math.max(1, Math.round(remainingAmount * 0.25))),
  Math.min(remainingAmount, Math.max(1, Math.round(remainingAmount * 0.5))),
- remainingAmount
- ]
+ remainingAmount,
+ ].filter((amt) => amt > 0)
+ )
+ )
 
  return (
  <>

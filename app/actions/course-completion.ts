@@ -3,13 +3,16 @@
 
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { sendTextbeeSms } from '@/lib/textbee'
+import { sendSmartMessage } from '@/lib/messaging'
 import { logAudit } from '@/lib/audit'
+import { requireRole, verifyRoles } from '@/lib/auth-guard'
+import { getFeeForStudent } from '@/lib/course-fees'
 
 /**
  * Fetch all enrollments with PENDING_COMPLETION status (awaiting admin action).
  */
 export async function getPendingCompletions() {
+ await requireRole(['ADMIN'])
  const enrollments = await prisma.enrollment.findMany({
  where: { status: 'PENDING_COMPLETION' },
  include: {
@@ -31,6 +34,7 @@ export async function getPendingCompletions() {
  * Fetch all completed enrollments (historical record).
  */
 export async function getCompletedEnrollments() {
+ await requireRole(['ADMIN'])
  const enrollments = await prisma.enrollment.findMany({
  where: { status: 'COMPLETED' },
  include: {
@@ -52,6 +56,10 @@ export async function getCompletedEnrollments() {
  * Mark an enrollment as COMPLETED. This vacates the seat.
  */
 export async function markAsCompleted(formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const enrollmentId = formData.get('enrollmentId') as string
 
  if (!enrollmentId) {
@@ -94,12 +102,9 @@ export async function markAsCompleted(formData: FormData) {
  if (enrollment.student.phone) {
  const message = `Congratulations ${enrollment.student.name}! You have successfully completed the ${courseName} course at Shams Commercial Institute. We wish you the best in your future endeavors!`
  
- const smsResponse = await sendTextbeeSms(enrollment.student.phone, message)
+ const smsResponse = await sendSmartMessage(enrollment.student.phone, message, 'SMART')
 
- const validStatuses = ['PENDING', 'SENT', 'DELIVERED', 'FAILED'] as const
- const finalStatus = smsResponse.success
- ? (smsResponse.status && validStatuses.includes(smsResponse.status) ? smsResponse.status : 'SENT')
- : 'FAILED'
+ const finalStatus = smsResponse.success ? 'SENT' : 'FAILED'
 
  await prisma.smsMessage.create({
  data: {
@@ -108,7 +113,7 @@ export async function markAsCompleted(formData: FormData) {
  message,
  direction: 'OUTBOUND',
  status: finalStatus,
- textbeeId: smsResponse.textbeeId || null,
+ textbeeId: smsResponse.channelUsed === 'WHATSAPP' ? null : (smsResponse.id || null),
  errorMsg: smsResponse.error || null,
  sentAt: smsResponse.success ? new Date() : null,
  },
@@ -120,6 +125,7 @@ export async function markAsCompleted(formData: FormData) {
  action: 'ENROLLMENT_COMPLETED',
  entity: 'Enrollment',
  entityId: enrollmentId,
+ userId: authCheck.user.id,
  details: {
  studentName: enrollment.student.name,
  courseName,
@@ -143,6 +149,10 @@ export async function markAsCompleted(formData: FormData) {
  * Extend a PENDING_COMPLETION enrollment — reactivates it with additional months.
  */
 export async function extendAndReactivate(formData: FormData) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  const enrollmentId = formData.get('enrollmentId') as string
  const additionalMonthsRaw = formData.get('additionalMonths') as string
  const additionalMonths = parseInt(additionalMonthsRaw)
@@ -185,8 +195,9 @@ export async function extendAndReactivate(formData: FormData) {
  },
  })
 
- // Generate a new fee for the current month
- const cycleDate = new Date(now.getFullYear(), now.getMonth(), 1)
+ // Generate a new fee for the current month (only for MONTHLY courses, honoring historical rate)
+ if (enrollment.courseOnSlot.course.feeType === 'MONTHLY') {
+ const cycleDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1))
  const existingFee = await prisma.fee.findFirst({
  where: {
  enrollmentId,
@@ -195,7 +206,7 @@ export async function extendAndReactivate(formData: FormData) {
  })
 
  if (!existingFee) {
- const courseFee = enrollment.courseOnSlot.course.baseFee
+ const courseFee = await getFeeForStudent(enrollmentId)
  await prisma.fee.create({
  data: {
  studentId: enrollment.studentId,
@@ -210,12 +221,14 @@ export async function extendAndReactivate(formData: FormData) {
  },
  })
  }
+ }
 
  // Audit log
  await logAudit({
  action: 'ENROLLMENT_EXTENDED',
  entity: 'Enrollment',
  entityId: enrollmentId,
+ userId: authCheck.user.id,
  details: {
  studentName: enrollment.student.name,
  courseName: enrollment.courseOnSlot.course.name,
@@ -224,10 +237,22 @@ export async function extendAndReactivate(formData: FormData) {
  },
  })
 
- // Send SMS about extension
+ // Send SMS/WhatsApp about extension and log in SmsMessage
  if (enrollment.student.phone) {
- const message = `Dear ${enrollment.student.name}, your ${enrollment.courseOnSlot.course.name} course at Shams Commercial Institute has been extended by ${additionalMonths} month(s). New end date: ${newEndDate.toLocaleDateString('en-PK')}.`
- await sendTextbeeSms(enrollment.student.phone, message)
+ const message = `Dear ${enrollment.student.name}, your ${enrollment.courseOnSlot.course.name} course at Shams Commercial Institute has been extended by ${additionalMonths} month(s). New end date: ${newEndDate.toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi' })}.`
+ const msgRes = await sendSmartMessage(enrollment.student.phone, message, 'SMART')
+ await prisma.smsMessage.create({
+ data: {
+ studentId: enrollment.student.id,
+ phoneNumber: enrollment.student.phone,
+ message,
+ direction: 'OUTBOUND',
+ status: msgRes.success ? 'SENT' : 'FAILED',
+ textbeeId: msgRes.channelUsed === 'WHATSAPP' ? null : (msgRes.id || null),
+ errorMsg: msgRes.error || null,
+ sentAt: msgRes.success ? new Date() : null,
+ },
+ })
  }
 
  revalidatePath('/admin/completed-students')

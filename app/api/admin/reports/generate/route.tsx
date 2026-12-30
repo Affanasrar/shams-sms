@@ -1,24 +1,38 @@
 // app/api/admin/reports/generate/route.ts
+import React from 'react'
 import { NextRequest, NextResponse } from 'next/server'
 import { renderToBuffer } from '@react-pdf/renderer'
 import prisma from '@/lib/prisma'
 import { AttendanceReport, CourseReport } from '@/components/pdf'
-import { verifyAdminApiRole } from '@/lib/auth-utils'
+import { verifyRoles } from '@/lib/auth-guard'
 
 export async function POST(request: NextRequest) {
- // ✅ ROLE VERIFICATION: Verify admin access
- const { isAdmin } = await verifyAdminApiRole()
- if (!isAdmin) {
+ // ✅ ROLE VERIFICATION: Allow ADMIN, or TEACHER for their own assigned class
+ const authCheck = await verifyRoles(['ADMIN', 'TEACHER'])
+ if (!authCheck.authorized) {
  return NextResponse.json(
- { error: 'Forbidden: Admin access required' },
- { status: 403 }
+ { error: authCheck.error },
+ { status: authCheck.status }
  )
  }
  try {
- const { type, data, formatId } = await request.json()
+ const { type, data, formatId, classId } = await request.json()
 
  if (!type || !data) {
  return NextResponse.json({ error: 'Missing type or data' }, { status: 400 })
+ }
+
+ if (authCheck.user.role === 'TEACHER') {
+ if (!classId || typeof classId !== 'string') {
+ return NextResponse.json({ error: 'Forbidden: classId is required for teacher reports' }, { status: 403 })
+ }
+ const assignedClass = await prisma.courseOnSlot.findUnique({
+ where: { id: classId },
+ select: { teacherId: true }
+ })
+ if (!assignedClass || assignedClass.teacherId !== authCheck.user.id) {
+ return NextResponse.json({ error: 'Forbidden: Not assigned to this class' }, { status: 403 })
+ }
  }
 
  // Get report format settings
@@ -72,20 +86,20 @@ export async function POST(request: NextRequest) {
  }
  }
 
- let pdfComponent
+ let pdfComponent: React.ReactElement
 
  switch (type) {
  case 'attendance':
- pdfComponent = <AttendanceReport data={data} generatedAt={new Date()} format={format} />
+ pdfComponent = React.createElement(AttendanceReport, { data, generatedAt: new Date(), format })
  break
  case 'course':
- pdfComponent = <CourseReport data={data} generatedAt={new Date()} format={format} />
+ pdfComponent = React.createElement(CourseReport, { data, generatedAt: new Date(), format })
  break
  default:
  return NextResponse.json({ error: 'Unsupported report type' }, { status: 400 })
  }
 
- const buffer = await renderToBuffer(pdfComponent)
+ const buffer = await renderToBuffer(pdfComponent as any)
 
  return new NextResponse(new Uint8Array(buffer), {
  headers: {

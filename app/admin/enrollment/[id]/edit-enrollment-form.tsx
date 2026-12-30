@@ -136,7 +136,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  <p className="text-xs text-muted-foreground ">ID: {enrollment.id.slice(0, 16)}…</p>
  </div>
  <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
- <span className="size-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/400" />
+ <span className="size-1.5 rounded-full bg-emerald-500" />
  Active
  </span>
  </div>
@@ -187,18 +187,18 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  onClick={() => {
  setSelectedCourseId(course.courseId)
  const firstSlot = assignments.find((a) => a.courseId === course.courseId)
- if (firstSlot) setSelectedAssignmentId(firstSlot.id)
+ setSelectedAssignmentId(firstSlot ? firstSlot.id : '')
  }}
  className={[
  'flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition-all',
  isActive
- ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-500 dark:bg-indigo-50 dark:bg-indigo-950/400/10'
+ ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-500 dark:bg-indigo-500/10'
  : 'border-border bg-card hover:border-border hover:bg-muted ',
  ].join(' ')}
  >
  <div className={[
  'flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold',
- isActive ? 'bg-indigo-50 dark:bg-indigo-950/400 text-white' : 'bg-muted text-muted-foreground ',
+ isActive ? 'bg-indigo-600 text-white' : 'bg-muted text-muted-foreground ',
  ].join(' ')}>
  {course.courseName.charAt(0).toUpperCase()}
  </div>
@@ -217,7 +217,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  </div>
 
  {selectedCourseId && (
- <div className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 px-3 py-2 dark:bg-indigo-50 dark:bg-indigo-950/400/10">
+ <div className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 px-3 py-2">
  <BookOpen className="size-4 text-indigo-600 dark:text-indigo-400" />
  <span className="text-sm text-indigo-700 dark:text-indigo-300">
  {selectedCourse?.courseName} selected
@@ -256,7 +256,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  className={[
  'flex cursor-pointer gap-4 rounded-[20px] border-2 p-4 transition-all',
  isSelected
- ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-500 dark:bg-indigo-50 dark:bg-indigo-950/400/10'
+ ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-500 dark:bg-indigo-500/10'
  : 'border-border bg-card hover:border-border hover:bg-muted ',
  ].join(' ')}
  >
@@ -275,7 +275,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  {slot.slotLabel}
  </span>
  <span className={`text-sm ${isSelected ? 'text-indigo-700 dark:text-indigo-300' : 'text-muted-foreground '}`}>
- {format(new Date(slot.slotStartTime), 'hh:mm a')} – {format(new Date(slot.slotEndTime), 'hh:mm a')}
+ {new Date(slot.slotStartTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })} – {new Date(slot.slotEndTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })}
  </span>
  {isCurrent && (
  <span className="rounded-full border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
@@ -311,7 +311,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  <SummaryRow label="Days" value={selectedSlot.slotLabel} />
  <SummaryRow
  label="Time"
- value={`${format(new Date(selectedSlot.slotStartTime), 'hh:mm a')} – ${format(new Date(selectedSlot.slotEndTime), 'hh:mm a')}`}
+ value={`${new Date(selectedSlot.slotStartTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })} – ${new Date(selectedSlot.slotEndTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })}`}
  />
  <SummaryRow label="Room" value={selectedSlot.roomName} />
  {dueDay && (
@@ -328,7 +328,7 @@ export function EditEnrollmentForm({ enrollment, assignments }: Props) {
  className={[
  'flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-semibold text-white transition-all',
  isFormValid && !isPending
- ? 'cursor-pointer bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-50 dark:bg-indigo-950/400'
+ ? 'cursor-pointer bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500'
  : 'cursor-not-allowed bg-slate-300 ',
  ].join(' ')}
  >

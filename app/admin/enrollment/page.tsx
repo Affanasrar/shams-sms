@@ -23,8 +23,10 @@ export default async function EnrollmentIndex(props: Props) {
  const searchQuery = searchParams.search as string | undefined
 
  const now = new Date()
- const startDate = searchParams.start ? new Date(searchParams.start as string) : subDays(now, 30)
- const endDate = searchParams.end ? new Date(searchParams.end as string) : now
+ const parsedStart = searchParams.start ? new Date(searchParams.start as string) : null
+ const parsedEnd = searchParams.end ? new Date(searchParams.end as string) : null
+ const startDate = parsedStart && !isNaN(parsedStart.getTime()) ? parsedStart : subDays(now, 30)
+ const endDate = parsedEnd && !isNaN(parsedEnd.getTime()) ? parsedEnd : now
  endDate.setHours(23, 59, 59, 999)
 
  const toJSON = <T,>(data: T): T => JSON.parse(JSON.stringify(data, (_, value) => {
@@ -105,15 +107,21 @@ export default async function EnrollmentIndex(props: Props) {
  include: {
  course: true,
  slot: {
- include: { room: true }
- },
+ include: {
+ room: true,
+ courses: {
+ select: {
  _count: {
  select: {
  enrollments: {
- where: { status: 'ACTIVE' }
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } }
  }
  }
  }
+ }
+ }
+ }
+ },
  },
  orderBy: { slot: { startTime: 'asc' } }
  })
@@ -147,7 +155,7 @@ export default async function EnrollmentIndex(props: Props) {
  startTime: s.slot.startTime,
  endTime: s.slot.endTime,
  room: { name: s.slot.room.name, capacity: s.slot.room.capacity },
- enrollmentCount: s._count.enrollments,
+ enrollmentCount: s.slot.courses.reduce((sum, c) => sum + c._count.enrollments, 0),
  })),
  }))
 

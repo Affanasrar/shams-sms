@@ -14,24 +14,19 @@ export default async function TeacherDashboard() {
  redirect("/sign-in")
  }
 
- const email = user.emailAddresses[0].emailAddress
-
- // 1. Try to find the user in DB
- let dbUser = await prisma.user.findFirst({
- where: {
- OR: [
- { clerkId: userId },
- { email: email }
- ]
+ const email = user.emailAddresses[0]?.emailAddress ?? ""
+ if (!email) {
+ return <div>Account email not found. Contact Admin.</div>
  }
+
+ // 1. Try to find the user in DB strictly by authenticated Clerk ID
+ let dbUser = await prisma.user.findUnique({
+ where: { clerkId: userId }
  })
 
- // 2. 👇 SELF-HEALING: If user is missing, CREATE THEM INSTANTLY!
+ // 2. SELF-HEALING: If user is missing, create with least-privilege TEACHER role only
  if (!dbUser) {
  console.log(`🛠️ Auto-Creating Missing Teacher: ${email}`)
- 
- // Default everyone to TEACHER, unless their email says "admin"
- const role = email.toLowerCase().includes("admin") ? "ADMIN" : "TEACHER"
 
  try {
  dbUser = await prisma.user.create({
@@ -40,7 +35,7 @@ export default async function TeacherDashboard() {
  email: email,
  firstName: user.firstName || "New",
  lastName: user.lastName || "Teacher",
- role: role as "ADMIN" | "TEACHER"
+ role: "TEACHER"
  }
  })
  } catch (e) {
@@ -48,15 +43,7 @@ export default async function TeacherDashboard() {
  }
  }
 
- // 3. 👇 SELF-HEALING: If Clerk ID mismatch (e.g. they were created manually), Link them
- if (dbUser && dbUser.clerkId !== userId) {
- dbUser = await prisma.user.update({
- where: { id: dbUser.id },
- data: { clerkId: userId }
- })
- }
-
- // 4. Safety Check: If still no user (Database error?), show access denied
+ // 3. Safety Check: If still no user (Database error or conflicting email), show access denied
  if (!dbUser) {
  return <div>Database Error: Could not create user profile.</div>
  }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { RotateCcw, Clock, X, AlertCircle } from 'lucide-react'
 import { reEnrollStudent, extendDroppedStudent } from '@/app/actions/dropped-students'
 
@@ -29,6 +30,7 @@ export function DroppedStudentRowActions({
  droppedDate,
  dropReason,
 }: Props) {
+ const router = useRouter()
  const [isReEnrollModalOpen, setIsReEnrollModalOpen] = useState(false)
  const [isExtendModalOpen, setIsExtendModalOpen] = useState(false)
  const [extendDays, setExtendDays] = useState<number>(30)
@@ -38,14 +40,14 @@ export function DroppedStudentRowActions({
  const handleReEnroll = async (extendDays?: number) => {
  setIsLoading(true)
  try {
- const result = await reEnrollStudent(enrollmentId, { extendDays })
+ await reEnrollStudent(enrollmentId, { extendDays })
  setState({ success: true, message: 'Student re-enrolled successfully!' })
 
  setTimeout(() => {
  setIsReEnrollModalOpen(false)
  setState(initialState)
- window.location.reload()
- }, 2000)
+ router.refresh()
+ }, 1200)
  } catch (error) {
  setState({
  success: false,
@@ -67,15 +69,15 @@ export function DroppedStudentRowActions({
 
  setIsLoading(true)
  try {
- const result = await extendDroppedStudent(enrollmentId, extendDays)
+ await extendDroppedStudent(enrollmentId, extendDays)
  setState({ success: true, message: `Enrollment extended by ${extendDays} days` })
 
  setTimeout(() => {
  setIsExtendModalOpen(false)
  setExtendDays(30)
  setState(initialState)
- window.location.reload()
- }, 2000)
+ router.refresh()
+ }, 1200)
  } catch (error) {
  setState({
  success: false,

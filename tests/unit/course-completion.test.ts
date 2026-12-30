@@ -1,103 +1,93 @@
 // tests/unit/course-completion.test.ts
+// Real unit tests importing production seat-engine & phone/decimal helpers
 import { describe, it, expect } from 'vitest'
+import {
+  isOccupyingSeat,
+  getSlotSeatSummary,
+  getEarliestGraduationDate,
+  formatSlotTime,
+} from '@/lib/seat-engine'
+import { normalizePhoneNumber } from '@/lib/textbee'
+import { normalizeWhatsAppNumber } from '@/lib/evolution-api'
+import { serializeDecimals } from '@/lib/serialize-decimals'
 
-type Enrollment = {
-  id: string
-  status: 'ACTIVE' | 'PENDING_COMPLETION' | 'COMPLETED' | 'DROPPED'
-  endDate: Date
-}
-
-type Room = {
-  id: string
-  name: string
-  capacity: number
-}
-
-// Function to check if enrollment should be marked as pending completion
-function checkPendingCompletion(enrollment: Enrollment, now: Date): boolean {
-  return enrollment.status === 'ACTIVE' && enrollment.endDate <= now
-}
-
-// Function to count occupied seats. PENDING_COMPLETION still occupies a seat, COMPLETED/DROPPED does not.
-function getOccupiedSeats(enrollments: Enrollment[]): number {
-  return enrollments.filter(
-    (e) => e.status === 'ACTIVE' || e.status === 'PENDING_COMPLETION'
-  ).length
-}
-
-describe('Course Completion and Seat Allocation Helpers', () => {
-  describe('checkPendingCompletion', () => {
-    it('should identify active enrollments that have expired', () => {
-      const now = new Date('2026-07-21T12:00:00Z')
-      const enrollment: Enrollment = {
-        id: '1',
-        status: 'ACTIVE',
-        endDate: new Date('2026-07-20T12:00:00Z'), // expired
-      }
-      expect(checkPendingCompletion(enrollment, now)).toBe(true)
-    })
-
-    it('should ignore active enrollments that have not expired yet', () => {
-      const now = new Date('2026-07-21T12:00:00Z')
-      const enrollment: Enrollment = {
-        id: '1',
-        status: 'ACTIVE',
-        endDate: new Date('2026-07-22T12:00:00Z'), // not expired
-      }
-      expect(checkPendingCompletion(enrollment, now)).toBe(false)
-    })
-
-    it('should ignore enrollments that are already completed', () => {
-      const now = new Date('2026-07-21T12:00:00Z')
-      const enrollment: Enrollment = {
-        id: '1',
-        status: 'COMPLETED',
-        endDate: new Date('2026-07-20T12:00:00Z'), // expired but already completed
-      }
-      expect(checkPendingCompletion(enrollment, now)).toBe(false)
-    })
+describe('Production Seat Engine (lib/seat-engine.ts)', () => {
+  it('treats ACTIVE and PENDING_COMPLETION as occupying seats, and COMPLETED/DROPPED as vacated', () => {
+    expect(isOccupyingSeat('ACTIVE')).toBe(true)
+    expect(isOccupyingSeat('PENDING_COMPLETION')).toBe(true)
+    expect(isOccupyingSeat('COMPLETED')).toBe(false)
+    expect(isOccupyingSeat('DROPPED')).toBe(false)
   })
 
-  describe('Seat Vacancy Calculations', () => {
-    it('should count ACTIVE and PENDING_COMPLETION as occupying a seat', () => {
-      const enrollments: Enrollment[] = [
-        { id: '1', status: 'ACTIVE', endDate: new Date() },
-        { id: '2', status: 'PENDING_COMPLETION', endDate: new Date() },
-        { id: '3', status: 'COMPLETED', endDate: new Date() },
-        { id: '4', status: 'DROPPED', endDate: new Date() },
-      ]
-      // 1 Active + 1 Pending Completion = 2 occupied seats
-      expect(getOccupiedSeats(enrollments)).toBe(2)
+  it('computes accurate occupancy, availability, and status transitions', () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    const enrollments = [
+      { status: 'ACTIVE', endDate: futureDate },
+      { status: 'PENDING_COMPLETION', endDate: futureDate },
+      { status: 'COMPLETED', endDate: futureDate },
+      { status: 'DROPPED', endDate: futureDate },
+    ]
+
+    const summary = getSlotSeatSummary(3, enrollments, {
+      id: 'slot-1',
+      roomName: 'Lab 1',
+      days: 'Mon,Wed,Fri',
     })
 
-    it('should show 0 occupied seats if all enrollments are COMPLETED or DROPPED', () => {
-      const enrollments: Enrollment[] = [
-        { id: '1', status: 'COMPLETED', endDate: new Date() },
-        { id: '2', status: 'DROPPED', endDate: new Date() },
-      ]
-      expect(getOccupiedSeats(enrollments)).toBe(0)
+    expect(summary.totalEnrolled).toBe(2)
+    expect(summary.availableSeats).toBe(1)
+    expect(summary.status).toBe('ALMOST_FULL')
+    expect(summary.nextVacancyDate).not.toBeNull()
+
+    const fullSummary = getSlotSeatSummary(2, enrollments)
+    expect(fullSummary.availableSeats).toBe(0)
+    expect(fullSummary.status).toBe('FULL')
+  })
+
+  it('returns earliest future graduation date ignoring past or vacated enrollments', () => {
+    const past = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
+    const soon = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+    const later = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000)
+
+    const earliest = getEarliestGraduationDate([
+      { status: 'ACTIVE', endDate: past },
+      { status: 'COMPLETED', endDate: soon },
+      { status: 'ACTIVE', endDate: later },
+      { status: 'PENDING_COMPLETION', endDate: soon },
+    ])
+
+    expect(earliest?.getTime()).toBe(soon.getTime())
+  })
+
+  it('formats UTC-stored PKT slot timestamps consistently in Asia/Karachi', () => {
+    // 09:00 AM PKT (+05:00) stored in UTC is 04:00:00Z
+    expect(formatSlotTime('1970-01-01T04:00:00.000Z')).toBe('9:00 AM')
+  })
+})
+
+describe('Production Phone Normalization & Serialization Helpers', () => {
+  it('normalizes Pakistani mobile numbers in lib/textbee.ts including 12-digit 92 format', () => {
+    expect(normalizePhoneNumber('03001234567')).toBe('+923001234567')
+    expect(normalizePhoneNumber('0300-1234567')).toBe('+923001234567')
+    expect(normalizePhoneNumber('3001234567')).toBe('+923001234567')
+    expect(normalizePhoneNumber('923001234567')).toBe('+923001234567')
+    expect(normalizePhoneNumber('+923001234567')).toBe('+923001234567')
+    expect(normalizePhoneNumber('00923001234567')).toBe('+923001234567')
+  })
+
+  it('normalizes WhatsApp numbers without leading + in lib/evolution-api.ts', () => {
+    expect(normalizeWhatsAppNumber('0300-1234567')).toBe('923001234567')
+    expect(normalizeWhatsAppNumber('+923001234567')).toBe('923001234567')
+    expect(normalizeWhatsAppNumber('00923001234567')).toBe('923001234567')
+  })
+
+  it('recursively serializes Date and Decimal-like objects in lib/serialize-decimals.ts', () => {
+    const sampleDate = new Date('2026-01-15T00:00:00.000Z')
+    const serialized = serializeDecimals({
+      dueDate: sampleDate,
+      nested: [{ amount: { d: [5000], e: 3, valueOf: () => 5000 } }],
     })
-
-    it('should correctly evaluate if room capacity is exceeded', () => {
-      const room: Room = { id: 'room-1', name: 'Lab 1', capacity: 3 }
-      
-      const currentEnrollments: Enrollment[] = [
-        { id: '1', status: 'ACTIVE', endDate: new Date() },
-        { id: '2', status: 'PENDING_COMPLETION', endDate: new Date() }, // still occupies a seat!
-      ]
-
-      const occupied = getOccupiedSeats(currentEnrollments)
-      expect(occupied).toBe(2)
-      expect(occupied < room.capacity).toBe(true) // 2 < 3, slot has space
-
-      // Add a completed one (doesn't occupy seat)
-      currentEnrollments.push({ id: '3', status: 'COMPLETED', endDate: new Date() })
-      expect(getOccupiedSeats(currentEnrollments)).toBe(2) // still 2
-
-      // Add another active one
-      currentEnrollments.push({ id: '4', status: 'ACTIVE', endDate: new Date() })
-      expect(getOccupiedSeats(currentEnrollments)).toBe(3) // 3
-      expect(getOccupiedSeats(currentEnrollments) >= room.capacity).toBe(true) // room full
-    })
+    expect(serialized.dueDate).toBe('2026-01-15T00:00:00.000Z')
+    expect(serialized.nested[0].amount).toBe(5000)
   })
 })

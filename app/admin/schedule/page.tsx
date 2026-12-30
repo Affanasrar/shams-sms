@@ -1,13 +1,10 @@
 // app/admin/schedule/page.tsx
 import prisma from '@/lib/prisma'
-import { SlotCard } from './slot-card'
-import { CalendarDays, Settings, Users, Building2, Clock, Sparkles, Plus, BookOpen } from 'lucide-react'
+import { CalendarDays, Settings, Users, Building2, Clock, Sparkles, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { FeeType } from '@prisma/client'
-import { ManagementPanel } from './management-panel'
-import { PageLayout, PageHeader } from '@/components/ui'
+import { PageLayout } from '@/components/ui'
 import { ScheduleFilters } from './schedule-filters'
-import { getSlotSeatSummary } from '@/lib/seat-engine'
 
 // Force fresh data every time so capacity is accurate
 export const dynamic = 'force-dynamic'
@@ -106,38 +103,40 @@ export default async function SchedulePage() {
 
   const courses: CourseWithAssignments[] = Array.from(coursesMap.values())
   
-  // Fetch additional data for management
-  const rooms = await prisma.room.findMany({ orderBy: { name: 'asc' } })
-  const allCoursesData = await prisma.course.findMany({ orderBy: { name: 'asc' } })
-  const allCourses = toJSON(allCoursesData)
+  // Fetch additional data for schedule views
+  const [rooms, slots, teachers] = await Promise.all([
+    prisma.room.findMany({ orderBy: { name: 'asc' } }),
+    prisma.slot.findMany({
+      include: { room: true },
+      orderBy: { startTime: 'asc' }
+    }),
+    prisma.user.findMany({
+      where: { 
+        OR: [
+          { role: 'TEACHER' },
+          { role: 'ADMIN' }
+        ]
+      },
+      orderBy: { firstName: 'asc' }
+    })
+  ])
   
-  const slots = await prisma.slot.findMany({
-    include: { room: true },
-    orderBy: { startTime: 'asc' }
-  })
-  const teachers = await prisma.user.findMany({
-    where: { 
-      OR: [
-        { role: 'TEACHER' },
-        { role: 'ADMIN' }
-      ]
-    },
-    orderBy: { firstName: 'asc' }
-  })
-  
-  const coursesWithAssignments = toJSON(courses)
+  const serializedCourses = toJSON(courses)
   const rawAssignments = toJSON(assignments)
   const safeRooms = toJSON(rooms)
 
-  // Compute live KPI summary stats
+  // Compute live KPI summary stats across ALL slots (including unassigned open slots)
   const totalOccupants = assignments.reduce((sum, a) => sum + (a.enrollments?.length || 0), 0)
-  const slotGroupsMap = new Map<string, any>()
+  const slotGroupsMap = new Map<string, { capacity: number; count: number }>()
+  slots.forEach((s) => {
+    slotGroupsMap.set(s.id, { capacity: s.room.capacity, count: 0 })
+  })
   assignments.forEach((a) => {
     const sId = a.slot.id
     if (!slotGroupsMap.has(sId)) {
       slotGroupsMap.set(sId, { capacity: a.slot.room.capacity, count: 0 })
     }
-    slotGroupsMap.get(sId).count += (a.enrollments?.length || 0)
+    slotGroupsMap.get(sId)!.count += (a.enrollments?.length || 0)
   })
 
   let totalFreeSeats = 0
@@ -218,7 +217,7 @@ export default async function SchedulePage() {
 
         {/* Schedule Views & Filters */}
         <ScheduleFilters
-          courses={courses}
+          courses={serializedCourses}
           teachers={teachers}
           slots={slots}
           rawAssignments={rawAssignments}

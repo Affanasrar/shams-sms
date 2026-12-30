@@ -4,11 +4,15 @@
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@clerk/nextjs/server'
+import { verifyRoles } from '@/lib/auth-guard'
 
-export async function updateCourseFee(prevState: any, formData: FormData) {
+export async function updateCourseFee(prevState: unknown, formData: FormData) {
  const courseId = formData.get('courseId') as string
  const newFeeStr = formData.get('newFee') as string
  const newFee = parseFloat(newFeeStr)
+ if (!courseId || Number.isNaN(newFee) || newFee < 0) {
+ return { success: false, error: 'Please enter a valid non-negative fee amount' }
+ }
  try {
  // Get current user (admin)
  const { userId: clerkId } = await auth()
@@ -58,7 +62,8 @@ export async function updateCourseFee(prevState: any, formData: FormData) {
  })
 
  // Revalidate paths
- revalidatePath('/admin/courses')
+ revalidatePath('/admin/settings')
+ revalidatePath('/admin/schedule')
  revalidatePath('/admin/fees')
 
  return {
@@ -76,6 +81,10 @@ export async function updateCourseFee(prevState: any, formData: FormData) {
 }
 
 export async function getCourseFeeHistory(courseId: string) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
  try {
  const history = await prisma.courseFeeHistory.findMany({
  where: { courseId },

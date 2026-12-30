@@ -7,6 +7,8 @@ import { StudentTable, StudentRow } from '@/components/students/student-table'
 import { StudentFilters } from './student-filters'
 import { Prisma } from '@prisma/client'
 
+export const dynamic = 'force-dynamic'
+
 // 👇 Define the props type correctly for Next.js 15+
 type Props = {
  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
@@ -20,8 +22,10 @@ export default async function StudentList(props: Props) {
  // date range parameters; do not impose default range unless user set one
  const now = new Date()
  const hasRangeFilter = Boolean(searchParams.start || searchParams.end)
- const startDate = searchParams.start ? new Date(searchParams.start as string) : subDays(now, 30)
- const endDate = searchParams.end ? new Date(searchParams.end as string) : now
+ const parsedStart = searchParams.start ? new Date(searchParams.start as string) : null
+ const parsedEnd = searchParams.end ? new Date(searchParams.end as string) : null
+ const startDate = parsedStart && !isNaN(parsedStart.getTime()) ? parsedStart : subDays(now, 30)
+ const endDate = parsedEnd && !isNaN(parsedEnd.getTime()) ? parsedEnd : now
  endDate.setHours(23, 59, 59, 999)
 
  // 2. Build Dynamic Query

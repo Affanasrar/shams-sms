@@ -54,28 +54,21 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
  
  const student = await getStudentProfile(id)
 
- // Fetch SMS reminder logs for this student
+ // Fetch SMS reminder logs for this student using Prisma UUID student.id
  const smsLogs = await prisma.feeReminderLog.findMany({
- where: { studentId: id },
+ where: { studentId: student.id },
  orderBy: { sentAt: 'desc' },
  take: 50 // Limit to last 50 SMS
  })
 
  const cleanEnrollments = student.enrollments
 
- // Calculate Total Outstanding Balance
+ // Calculate Total Outstanding Balance across all unpaid/partial fees
  const outstandingFees = student.fees.filter((fee: FeeData) => fee.status === 'UNPAID' || fee.status === 'PARTIAL')
- const groupedFees = outstandingFees.reduce((acc: Record<string, FeeData[]>, fee: FeeData) => {
- const key = fee.enrollmentId || 'general'
- if (!acc[key]) acc[key] = []
- acc[key].push(fee)
- return acc
- }, {} as Record<string, FeeData[]>)
- const totalDue = (Object.values(groupedFees) as FeeData[][]).reduce((sum: number, fees: FeeData[]) => {
- fees.sort((a: FeeData, b: FeeData) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime())
- const latest = fees[0]
- return sum + (Number(latest.finalAmount) - Number(latest.paidAmount))
- }, 0)
+ const totalDue = outstandingFees.reduce(
+ (sum: number, fee: FeeData) => sum + Math.max(0, Number(fee.finalAmount) - Number(fee.paidAmount)),
+ 0
+ )
 
  const totalPaid = student.fees.reduce((sum: number, fee: FeeData) => sum + Number(fee.paidAmount), 0)
  const totalFees = student.fees.reduce((sum: number, fee: FeeData) => sum + Number(fee.finalAmount), 0)
@@ -206,7 +199,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
 
  <div className="grid grid-cols-1 gap-4 border-b border-border p-6 md:grid-cols-3">
  <div className="rounded-2xl bg-muted p-4">
- <p className="text-sm text-muted-foreground ">Total Due</p>
+ <p className="text-sm text-muted-foreground ">Total Billed</p>
  <p className="text-2xl font-semibold text-foreground ">{formatCurrency(totalFees)}</p>
  </div>
  <div className="rounded-2xl bg-muted p-4">
@@ -272,7 +265,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
 
  {totalDue > 0 && (
  <Button className="mt-6 rounded-2xl" asChild>
- <Link href={`/admin/fees?student=${student.id}`}>Collect Payment</Link>
+ <Link href={`/admin/fees?studentId=${student.id}`}>Collect Payment</Link>
  </Button>
  )}
  </Card>
@@ -309,7 +302,9 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
  Marks: <span className="font-semibold text-foreground">{Number(res.marks)} / {Number(res.total)}</span>
  </p>
  <p className="text-sm font-semibold text-foreground">
- {((Number(res.marks) / Number(res.total)) * 100).toFixed(1)}%
+ {Number(res.total) > 0
+ ? `${((Number(res.marks) / Number(res.total)) * 100).toFixed(1)}%`
+ : '0.0%'}
  </p>
  </div>
  </div>
@@ -328,7 +323,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
  {student.enrollments.length > 0 && (
  <div className="rounded-2xl bg-muted p-4">
  <p className="text-sm text-muted-foreground">Active Courses</p>
- <p className="text-2xl font-bold">{student.enrollments.length}</p>
+ <p className="text-2xl font-bold">{activeEnrollments}</p>
  </div>
  )}
 
@@ -349,8 +344,14 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
  </div>
  )}
 
- <Button variant="outline" className="mt-4 w-full rounded-2xl">
- Download Transcript
+ <Button variant="outline" className="mt-4 w-full rounded-2xl" asChild>
+ <a
+ href={`/api/admin/fees/reports/generate?type=student&studentId=${encodeURIComponent(student.studentId)}`}
+ target="_blank"
+ rel="noreferrer"
+ >
+ Download Student Statement (PDF)
+ </a>
  </Button>
  </div>
  </Card>

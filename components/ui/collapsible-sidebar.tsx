@@ -16,7 +16,6 @@ import {
  ChevronLeft,
  MessageSquare,
  UserX,
- Sparkles,
  GraduationCap,
  Receipt,
 } from "lucide-react"
@@ -105,6 +104,7 @@ export function CollapsibleSidebar() {
  variant="ghost"
  size="icon"
  onClick={() => setCollapsed(!collapsed)}
+ aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
  className="ml-auto rounded-xl text-slate-300 hover:bg-card/10 hover:text-white"
  >
  <ChevronLeft size={18} className={cn("transition-transform", collapsed && "rotate-180")} />
@@ -119,7 +119,11 @@ export function CollapsibleSidebar() {
  {!collapsed && <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">{group.title}</p>}
  <div className="space-y-1.5">
  {group.items.map((item) => {
- const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
+ const isActive =
+ pathname === item.href ||
+ (item.href !== "/admin" &&
+ !(item.href === "/admin/students" && pathname.startsWith("/admin/students/cleanup")) &&
+ pathname.startsWith(item.href + "/"))
  return (
  <Link
  key={item.href}
@@ -137,7 +141,7 @@ export function CollapsibleSidebar() {
  <span className="flex-1 truncate font-medium">{item.label}</span>
  )}
  {!collapsed && item.badge ? (
- <span className="rounded-full bg-rose-50 dark:bg-rose-950/400/90 px-2 py-0.5 text-[10px] font-semibold text-white">{item.badge}</span>
+ <span className="rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-semibold text-white">{item.badge}</span>
  ) : null}
  </Link>
  )
@@ -151,7 +155,7 @@ export function CollapsibleSidebar() {
  <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-card/5 p-3">
  <div className="flex items-center gap-3 min-w-0">
  <div className="shrink-0">
- <UserButton afterSignOutUrl="/" />
+ <UserButton />
  </div>
  {!collapsed && (
  <div className="min-w-0">

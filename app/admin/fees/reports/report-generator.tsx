@@ -29,6 +29,7 @@ export function ReportGenerator({ courses, students }: Props) {
  const [selectedCourse, setSelectedCourse] = useState('')
  const [generating, setGenerating] = useState(false)
  const [generated, setGenerated] = useState(false)
+ const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
  const months = [
  'January', 'February', 'March', 'April', 'May', 'June',
@@ -40,6 +41,7 @@ export function ReportGenerator({ courses, students }: Props) {
  const handleGenerateReport = async () => {
  setGenerating(true)
  setGenerated(false)
+ setErrorMessage(null)
  try {
  const params = new URLSearchParams({
  type: reportType,
@@ -55,18 +57,28 @@ export function ReportGenerator({ courses, students }: Props) {
  params.append('courseId', selectedCourse)
  }
 
- // Open PDF in new tab
- window.open(`/api/admin/fees/reports/generate?${params}`, '_blank')
+ const response = await fetch(`/api/admin/fees/reports/generate?${params}`)
+ if (!response.ok) {
+ const errData = await response.json().catch(() => ({}))
+ throw new Error(errData.error || `Failed to generate report (HTTP ${response.status})`)
+ }
 
- // Show success state
- setTimeout(() => {
- setGenerating(false)
+ const blob = await response.blob()
+ const url = window.URL.createObjectURL(blob)
+ const a = document.createElement('a')
+ a.href = url
+ a.download = `${reportType}-report-${new Date().toISOString().split('T')[0]}.pdf`
+ document.body.appendChild(a)
+ a.click()
+ a.remove()
+ window.URL.revokeObjectURL(url)
+
  setGenerated(true)
  setTimeout(() => setGenerated(false), 3000)
- }, 1000)
  } catch (error) {
  console.error('Error generating report:', error)
- alert('Failed to generate report. Please try again.')
+ setErrorMessage(error instanceof Error ? error.message : 'Failed to generate report. Please try again.')
+ } finally {
  setGenerating(false)
  }
  }
@@ -76,28 +88,40 @@ export function ReportGenerator({ courses, students }: Props) {
  id: 'monthly' as const,
  label: 'Monthly Report',
  icon: Calendar,
- color: 'blue',
+ selectedCard: 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 shadow-lg',
+ selectedIcon: 'bg-blue-500 text-white',
+ idleIcon: 'bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 group-hover:bg-blue-200',
+ dot: 'bg-blue-500',
  description: 'Fees for a specific month'
  },
  {
  id: 'student' as const,
  label: 'Student Report',
  icon: Users,
- color: 'green',
+ selectedCard: 'border-green-500 bg-green-50 dark:bg-green-950/40 shadow-lg',
+ selectedIcon: 'bg-green-500 text-white',
+ idleIcon: 'bg-green-100 text-green-600 dark:bg-green-950/60 dark:text-green-300 group-hover:bg-green-200',
+ dot: 'bg-green-500',
  description: 'Individual student fees'
  },
  {
  id: 'course' as const,
  label: 'Course Report',
  icon: BookOpen,
- color: 'purple',
+ selectedCard: 'border-purple-500 bg-purple-50 dark:bg-purple-950/40 shadow-lg',
+ selectedIcon: 'bg-purple-500 text-white',
+ idleIcon: 'bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300 group-hover:bg-purple-200',
+ dot: 'bg-purple-500',
  description: 'Fees by course'
  },
  {
  id: 'overall' as const,
  label: 'Overall Report',
  icon: Building,
- color: 'orange',
+ selectedCard: 'border-orange-500 bg-orange-50 dark:bg-orange-950/40 shadow-lg',
+ selectedIcon: 'bg-orange-500 text-white',
+ idleIcon: 'bg-orange-100 text-orange-600 dark:bg-orange-950/60 dark:text-orange-300 group-hover:bg-orange-200',
+ dot: 'bg-orange-500',
  description: 'Complete institution'
  }
  ]
@@ -131,7 +155,7 @@ export function ReportGenerator({ courses, students }: Props) {
  key={option.id}
  className={`group flex items-center p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 ${
  isSelected
- ? `border-${option.color}-500 bg-${option.color}-50 shadow-lg`
+ ? option.selectedCard
  : 'border-border hover:border-gray-300 hover:shadow-md'
  }`}
  >
@@ -140,31 +164,27 @@ export function ReportGenerator({ courses, students }: Props) {
  name="reportType"
  value={option.id}
  checked={isSelected}
- onChange={(e) => setReportType(e.target.value as any)}
+ onChange={(e) => setReportType(e.target.value as 'monthly' | 'student' | 'course' | 'overall')}
  className="sr-only"
  />
  <div className={`p-3 rounded-xl mr-4 transition-all duration-300 ${
  isSelected
- ? `bg-${option.color}-500 text-white`
- : `bg-${option.color}-100 text-${option.color}-600 group-hover:bg-${option.color}-200`
+ ? option.selectedIcon
+ : option.idleIcon
  }`}>
  <Icon size={20} />
  </div>
  <div className="flex-1">
- <h4 className={`font-semibold transition-colors ${
- isSelected ? 'text-foreground' : 'text-foreground'
- }`}>
+ <h4 className="font-semibold text-foreground transition-colors">
  {option.label}
  </h4>
- <p className={`text-sm transition-colors ${
- isSelected ? 'text-muted-foreground' : 'text-muted-foreground'
- }`}>
+ <p className="text-sm text-muted-foreground transition-colors">
  {option.description}
  </p>
  </div>
  {isSelected && (
  <div className="ml-4">
- <div className={`w-4 h-4 rounded-full bg-${option.color}-500 flex items-center justify-center`}>
+ <div className={`w-4 h-4 rounded-full ${option.dot} flex items-center justify-center`}>
  <div className="w-2 h-2 rounded-full bg-card"></div>
  </div>
  </div>
@@ -254,7 +274,7 @@ export function ReportGenerator({ courses, students }: Props) {
  generating
  ? 'bg-gray-400 cursor-not-allowed'
  : generated
- ? 'bg-green-50 dark:bg-green-950/400 hover:bg-green-600'
+ ? 'bg-green-600 hover:bg-green-700'
  : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700'
  }`}
  >
@@ -280,8 +300,14 @@ export function ReportGenerator({ courses, students }: Props) {
  </div>
  </div>
 
+ {errorMessage && (
+ <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+ {errorMessage}
+ </div>
+ )}
+
  {/* Report Preview Info */}
- <div className="mt-8 p-6 bg-gradient-to-r from-gray-50 to-gray-100 rounded-2xl border border-border">
+ <div className="mt-8 p-6 bg-muted/60 rounded-2xl border border-border">
  <div className="flex items-center gap-3 mb-4">
  <FileText size={20} className="text-muted-foreground" />
  <h3 className="font-semibold text-foreground">Report Contents Preview</h3>
@@ -290,48 +316,48 @@ export function ReportGenerator({ courses, students }: Props) {
  {reportType === 'monthly' && (
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-50 dark:bg-blue-950/400 rounded-full"></span>Complete fee collection summary for {months[selectedMonth - 1]} {selectedYear}</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-50 dark:bg-blue-950/400 rounded-full"></span>Student-wise fee details with payment status</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-500 rounded-full"></span>Complete fee collection summary for {months[selectedMonth - 1]} {selectedYear}</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-500 rounded-full"></span>Student-wise fee details with payment status</p>
  </div>
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-50 dark:bg-blue-950/400 rounded-full"></span>Total collected vs pending amounts</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-50 dark:bg-blue-950/400 rounded-full"></span>Payment transaction history</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-500 rounded-full"></span>Total collected vs pending amounts</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-blue-500 rounded-full"></span>Payment transaction history</p>
  </div>
  </div>
  )}
  {reportType === 'student' && (
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-50 dark:bg-green-950/400 rounded-full"></span>Complete fee history for selected student</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-50 dark:bg-green-950/400 rounded-full"></span>Monthly fee breakdown with payment dates</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-500 rounded-full"></span>Complete fee history for selected student</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-500 rounded-full"></span>Monthly fee breakdown with payment dates</p>
  </div>
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-50 dark:bg-green-950/400 rounded-full"></span>Outstanding balances and due dates</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-50 dark:bg-green-950/400 rounded-full"></span>Payment transaction details</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-500 rounded-full"></span>Outstanding balances and due dates</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-green-500 rounded-full"></span>Payment transaction details</p>
  </div>
  </div>
  )}
  {reportType === 'course' && (
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-50 dark:bg-purple-950/400 rounded-full"></span>Fee collection summary for selected course</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-50 dark:bg-purple-950/400 rounded-full"></span>All enrolled students' fee status</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-500 rounded-full"></span>Fee collection summary for selected course</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-500 rounded-full"></span>All enrolled students&apos; fee status</p>
  </div>
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-50 dark:bg-purple-950/400 rounded-full"></span>Course-wise financial overview</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-50 dark:bg-purple-950/400 rounded-full"></span>Payment trends and analytics</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-500 rounded-full"></span>Course-wise financial overview</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-purple-500 rounded-full"></span>Payment trends and analytics</p>
  </div>
  </div>
  )}
  {reportType === 'overall' && (
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-50 dark:bg-orange-950/400 rounded-full"></span>Complete institutional fee overview</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-50 dark:bg-orange-950/400 rounded-full"></span>All courses and students summary</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-500 rounded-full"></span>Complete institutional fee overview</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-500 rounded-full"></span>All courses and students summary</p>
  </div>
  <div className="space-y-1">
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-50 dark:bg-orange-950/400 rounded-full"></span>Financial performance metrics</p>
- <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-50 dark:bg-orange-950/400 rounded-full"></span>Comprehensive payment analytics</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-500 rounded-full"></span>Financial performance metrics</p>
+ <p className="flex items-center gap-2"><span className="w-2 h-2 bg-orange-500 rounded-full"></span>Comprehensive payment analytics</p>
  </div>
  </div>
  )}

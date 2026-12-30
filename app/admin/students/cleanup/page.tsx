@@ -78,6 +78,9 @@ export default function StudentCleanupPage() {
  }
 
  setSearchError(null)
+ setDeleteResult(null)
+ setFeeDeleteResult(null)
+ setConfirmDelete(false)
  startSearchTransition(async () => {
  try {
         const result = await searchStudentAction(null, formData)
@@ -212,7 +215,7 @@ export default function StudentCleanupPage() {
  <p className="text-lg">{studentData.student.name}</p>
  </div>
  <div>
- <label className="block text-sm font-medium text-muted-foreground">Father's Name</label>
+ <label className="block text-sm font-medium text-muted-foreground">Father&apos;s Name</label>
  <p>{studentData.student.fatherName}</p>
  </div>
  <div>
@@ -380,7 +383,7 @@ export default function StudentCleanupPage() {
  <div className="bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-900/50 rounded-lg p-6">
  <h2 className="text-xl font-semibold mb-4 text-yellow-800 dark:text-yellow-300">Fee Deletion</h2>
  <p className="text-yellow-700 dark:text-yellow-300 mb-4">
- Click on a fee's "Delete this fee" link below to remove an individual fee along with its transactions.
+ Click on a fee&apos;s &quot;Delete this fee&quot; link below to remove an individual fee along with its transactions.
  </p>
  </div>
  )}
@@ -445,6 +448,8 @@ export default function StudentCleanupPage() {
  </button>
  </div>
  </form>
+ </div>
+ )}
 
  {deleteResult && !deleteResult.success && 'error' in deleteResult && (
  <div className="mt-4 p-4 border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 rounded-md">
@@ -455,8 +460,6 @@ export default function StudentCleanupPage() {
  {deleteResult && deleteResult.success && 'message' in deleteResult && (
  <div className="mt-4 p-4 border border-green-200 dark:border-green-900/50 bg-green-50 dark:bg-green-950/40 rounded-md">
  <p className="text-green-800 dark:text-green-300">{deleteResult.message}</p>
- </div>
- )}
  </div>
  )}
  </div>

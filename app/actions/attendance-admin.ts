@@ -3,14 +3,23 @@
 
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { verifyRoles } from '@/lib/auth-guard'
 
 export async function updateAttendance(
  classId: string,
  studentId: string,
  dateStr: string,
  status: string,
- adminId: string
+ _adminId?: string
 ) {
+ const authCheck = await verifyRoles(['ADMIN'])
+ if (!authCheck.authorized) {
+ return { success: false, error: authCheck.error }
+ }
+
+ // Never trust client-supplied adminId — always use authenticated admin's Prisma User.id
+ const authenticatedAdminId = authCheck.user.id
+
  try {
  const date = new Date(dateStr)
 
@@ -31,7 +40,7 @@ export async function updateAttendance(
  where: { id: existingAttendance.id },
  data: {
  status: status as 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE',
- markedById: adminId // Update who marked it (admin override)
+ markedById: authenticatedAdminId // Update who marked it (admin override)
  }
  })
  } else {
@@ -42,7 +51,7 @@ export async function updateAttendance(
  courseOnSlotId: classId,
  date,
  status: status as 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE',
- markedById: adminId
+ markedById: authenticatedAdminId
  }
  })
  }

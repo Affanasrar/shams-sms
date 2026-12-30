@@ -5,8 +5,10 @@ import prisma from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 import { unstable_noStore as noStore } from 'next/cache'
 import { serializeDecimals } from '@/lib/serialize-decimals'
+import { requireRole } from '@/lib/auth-guard'
 
 export async function getStudentProfile(studentId: string) {
+ await requireRole(['ADMIN', 'RECEPTIONIST'])
  // Prevent caching of database queries
  noStore()
  const student = await prisma.student.findUnique({

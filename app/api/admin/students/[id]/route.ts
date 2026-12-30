@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { verifyAdminApiRole } from '@/lib/auth-utils'
 
 export async function PUT(
  request: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
+ const { isAdmin } = await verifyAdminApiRole()
+ if (!isAdmin) {
+ return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 })
+ }
+
  try {
  const { id } = await params
  const body = await request.json()

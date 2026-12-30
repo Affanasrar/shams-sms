@@ -36,6 +36,7 @@ export default function AdminDashboard() {
  const { userId, isLoaded } = useAuth()
  const [data, setData] = useState<DashboardData | null>(null)
  const [loading, setLoading] = useState(true)
+ const [error, setError] = useState<string | null>(null)
 
  // CLIENT-SIDE VERIFICATION: Additional layer of protection
  // Note: Server-side check in layout is primary protection
@@ -47,35 +48,102 @@ export default function AdminDashboard() {
  }
  }, [isLoaded, userId, router])
 
- const fetchDashboardData = async () => {
+ const fetchDashboardData = async (signal?: AbortSignal) => {
  try {
- const response = await fetch('/api/admin/dashboard')
+ const response = await fetch('/api/admin/dashboard', { signal })
  if (response.ok) {
  const dashboardData = await response.json()
  setData(dashboardData)
+ setError(null)
+ } else {
+ setError('Failed to load dashboard insights. Please try again.')
  }
- } catch (error) {
- console.error('Failed to fetch dashboard data:', error)
+ } catch (err) {
+ if ((err as Error)?.name !== 'AbortError') {
+ console.error('Failed to fetch dashboard data:', err)
+ setError('Unable to reach the server. Please check your connection.')
+ }
  } finally {
+ if (!signal?.aborted) {
  setLoading(false)
+ }
  }
  }
 
  useEffect(() => {
+ const controller = new AbortController()
+ fetchDashboardData(controller.signal)
+
+ // Poll every 30 seconds only when tab is visible
+ const interval = setInterval(() => {
+ if (typeof document === 'undefined' || !document.hidden) {
  fetchDashboardData()
+ }
+ }, 30000)
 
- // Poll every 30 seconds for real-time updates
- const interval = setInterval(fetchDashboardData, 30000)
-
- return () => clearInterval(interval)
+ return () => {
+ controller.abort()
+ clearInterval(interval)
+ }
  }, [])
 
- if (loading || !data) {
+ const handleExportSummary = () => {
+ if (!data) return
+ const rows = [
+ ['Metric', 'Value'],
+ ['Total Students', String(data.totalStudents ?? 0)],
+ ['Active Enrollments', String(data.activeEnrollments ?? 0)],
+ ['Present Today', String(data.todaysAttendance ?? 0)],
+ ['Pending Fees Count', String(data.pendingFees ?? 0)],
+ ['Pending Fees Amount (PKR)', String(data.pendingAmount ?? 0)],
+ ['Overdue Fees Count', String(data.overdueFees ?? 0)],
+ ['Overdue Fees Amount (PKR)', String(data.overdueAmount ?? 0)],
+ [],
+ ['Recent Activity', 'Type', 'Time'],
+ ...data.recentActivities.map((a) => [a.message, a.type, a.time]),
+ ]
+ const csv = rows
+ .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+ .join('\n')
+ const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+ const url = URL.createObjectURL(blob)
+ const a = document.createElement('a')
+ a.href = url
+ a.download = `shams-dashboard-summary-${new Date().toISOString().split('T')[0]}.csv`
+ document.body.appendChild(a)
+ a.click()
+ a.remove()
+ URL.revokeObjectURL(url)
+ }
+
+ if (loading) {
  return (
  <div className="space-y-6">
  <div className="premium-panel p-8">
  <h1 className="text-3xl font-semibold tracking-tight">Dashboard Overview</h1>
  <p className="mt-2 text-muted-foreground">Loading your latest insights…</p>
+ </div>
+ </div>
+ )
+ }
+
+ if (error || !data) {
+ return (
+ <div className="space-y-6">
+ <div className="premium-panel p-8">
+ <h1 className="text-3xl font-semibold tracking-tight">Dashboard Overview</h1>
+ <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{error || 'Unable to load dashboard data.'}</p>
+ <Button
+ variant="outline"
+ className="mt-4"
+ onClick={() => {
+ setLoading(true)
+ setError(null)
+ fetchDashboardData()
+ }}
+ >
+ Retry
+ </Button>
  </div>
  </div>
  )
@@ -90,7 +158,11 @@ export default function AdminDashboard() {
  <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Welcome back, your school is performing beautifully.</h1>
  <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">A refined view of attendance, payments, enrollments, and live activity across your institution.</p>
  </div>
- <Button variant="outline" className="border-white/20 bg-card/10 text-white hover:bg-card/20">
+ <Button
+ variant="outline"
+ onClick={handleExportSummary}
+ className="border-white/20 bg-card/10 text-white hover:bg-card/20"
+ >
  Export summary
  </Button>
  </div>
@@ -152,15 +224,19 @@ export default function AdminDashboard() {
  </div>
  </div>
  <div className="space-y-4">
- {data.recentActivities.map((activity) => (
+ {data.recentActivities.length === 0 ? (
+ <p className="text-sm text-muted-foreground">No recent activities recorded yet.</p>
+ ) : (
+ data.recentActivities.map((activity) => (
  <div key={activity.id} className="flex items-start gap-3 border-b border-border pb-4 last:border-0 last:pb-0 ">
- <div className={`mt-1 h-2.5 w-2.5 rounded-full ${activity.type === 'fee' ? 'bg-emerald-50 dark:bg-emerald-950/400' : activity.type === 'drop' ? 'bg-amber-50 dark:bg-amber-950/400' : 'bg-sky-50 dark:bg-sky-950/400'}`} />
+ <div className={`mt-1 h-2.5 w-2.5 rounded-full ${activity.type === 'fee' ? 'bg-emerald-500' : activity.type === 'drop' ? 'bg-amber-500' : 'bg-sky-500'}`} />
  <div className="min-w-0 flex-1">
  <p className="text-sm font-medium text-foreground ">{activity.message}</p>
  <p className="mt-1 text-xs text-muted-foreground ">{activity.time}</p>
  </div>
  </div>
- ))}
+ ))
+ )}
  </div>
 
  <Button variant="outline" className="mt-6 w-full " asChild>

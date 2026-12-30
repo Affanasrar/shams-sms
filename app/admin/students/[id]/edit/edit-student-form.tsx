@@ -33,18 +33,18 @@ export function EditStudentForm({ student }: EditStudentProps) {
  name="name"
  defaultValue={student.name}
  required
- className="w-full rounded border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+ className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
  />
  </div>
 
  <div>
- <label className="block text-sm font-medium text-foreground mb-1">Father's Name</label>
+ <label className="block text-sm font-medium text-foreground mb-1">Father&apos;s Name</label>
  <input
  type="text"
  name="fatherName"
  defaultValue={student.fatherName}
  required
- className="w-full rounded border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+ className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
  />
  </div>
 
@@ -55,7 +55,7 @@ export function EditStudentForm({ student }: EditStudentProps) {
  name="phone"
  defaultValue={student.phone}
  required
- className="w-full rounded border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+ className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
  />
  </div>
 
@@ -65,7 +65,7 @@ export function EditStudentForm({ student }: EditStudentProps) {
  name="address"
  rows={4}
  defaultValue={student.address}
- className="w-full rounded border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+ className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
  />
  </div>
 

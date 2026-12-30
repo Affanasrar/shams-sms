@@ -58,25 +58,38 @@ export default function ExpensesClient({ initialExpenses, initialSummary }: Prop
  // Accordion expanded state for grouped view
  const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({})
 
- // Fetch updated data whenever month, year or category changes
+ const [isInitialRender, setIsInitialRender] = useState(true)
+
+ // Fetch updated data whenever month, year or category changes (skip redundant initial mount fetch)
  useEffect(() => {
+ if (isInitialRender) {
+ setIsInitialRender(false)
+ return
+ }
+ const controller = new AbortController()
  const fetchMonthData = async () => {
  setLoadingData(true)
  try {
- const res = await fetch(`/api/admin/expenses?month=${selectedMonth}&year=${selectedYear}&category=${selectedCategory}`)
+ const res = await fetch(`/api/admin/expenses?month=${selectedMonth}&year=${selectedYear}&category=${selectedCategory}`, { signal: controller.signal })
  if (res.ok) {
  const data = await res.json()
  setExpenses(data.expenses)
  setSummary(data.summary)
  }
  } catch (err) {
+ if ((err as Error)?.name !== 'AbortError') {
  console.error('Failed to load month expenses:', err)
+ }
  } finally {
+ if (!controller.signal.aborted) {
  setLoadingData(false)
+ }
  }
  }
 
  fetchMonthData()
+ return () => controller.abort()
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [selectedMonth, selectedYear, selectedCategory])
 
  const expenseChange = summary.totalPrevExpenses > 0

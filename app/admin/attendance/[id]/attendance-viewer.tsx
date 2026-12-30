@@ -1,8 +1,8 @@
 // app/admin/attendance/[id]/attendance-viewer.tsx
 'use client'
 
-import { useState, useEffect } from 'react'
-import { CalendarIcon, UserCheck, Edit, Save, X, AlertCircle, CheckCircle2, FileText, Download } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { CalendarIcon, Edit, Save, X, AlertCircle, CheckCircle2, FileText } from 'lucide-react'
 import { updateAttendance } from '@/app/actions/attendance-admin'
 
 type Enrollment = {
@@ -32,7 +32,8 @@ type Props = {
 }
 
 export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
- const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+ const todayPKT = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
+ const [selectedDate, setSelectedDate] = useState(todayPKT)
  const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
  const [loading, setLoading] = useState(false)
  const [editing, setEditing] = useState<string | null>(null)
@@ -41,23 +42,32 @@ export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
  const [generatingReport, setGeneratingReport] = useState(false)
 
  // Fetch attendance for selected date
- const fetchAttendance = async (date: string) => {
+ const fetchAttendance = useCallback(async (date: string, signal?: AbortSignal) => {
  setLoading(true)
  try {
- const response = await fetch(`/api/admin/attendance?classId=${classId}&date=${date}`)
+ const response = await fetch(`/api/admin/attendance?classId=${classId}&date=${date}`, { signal })
  if (response.ok) {
  const data = await response.json()
  setAttendance(data)
  }
  } catch (error) {
+ if ((error as Error)?.name !== 'AbortError') {
  console.error('Failed to fetch attendance:', error)
  }
+ } finally {
+ if (!signal?.aborted) {
  setLoading(false)
  }
+ }
+ }, [classId])
 
  useEffect(() => {
- fetchAttendance(selectedDate)
- }, [selectedDate])
+ const controller = new AbortController()
+ void (async () => {
+ await fetchAttendance(selectedDate, controller.signal)
+ })()
+ return () => controller.abort()
+ }, [selectedDate, fetchAttendance])
 
  const handleEdit = (studentId: string, currentStatus: string) => {
  setEditing(studentId)
@@ -138,16 +148,6 @@ export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
  setGeneratingReport(false)
  }
 
- const getStatusColor = (status: string) => {
- switch (status) {
- case 'PRESENT': return 'bg-green-100 text-green-800 dark:text-green-300'
- case 'ABSENT': return 'bg-red-100 text-red-800 dark:text-red-300'
- case 'LATE': return 'bg-yellow-100 text-yellow-800 dark:text-yellow-300'
- case 'LEAVE': return 'bg-blue-100 text-blue-800 dark:text-blue-300'
- default: return 'bg-muted text-foreground'
- }
- }
-
  const getStatusBadge = (status: string) => {
  const colors = {
  PRESENT: 'bg-green-100 text-green-800 dark:text-green-300',
@@ -175,11 +175,11 @@ export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
  className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
  />
  {/* Indicator showing if today's attendance is marked */}
- {selectedDate === new Date().toISOString().split('T')[0] && attendance.length > 0 && (
+ {selectedDate === todayPKT && attendance.length > 0 && (
  <div className="flex items-center gap-2 ml-4 px-4 py-2 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900/50 rounded-lg">
  <CheckCircle2 size={16} className="text-green-600 dark:text-green-300" />
  <span className="text-sm font-medium text-green-700 dark:text-green-300">
- Today's Attendance Marked ({attendance.length}/{enrollments.length})
+ Today&apos;s Attendance Marked ({attendance.length}/{enrollments.length})
  </span>
  </div>
  )}
@@ -235,7 +235,7 @@ export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
  {attendance.length} of {enrollments.length} students marked
  </p>
  </div>
- {attendance.length > 0 && selectedDate === new Date().toISOString().split('T')[0] && (
+ {attendance.length > 0 && selectedDate === todayPKT && (
  <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-lg">
  <CheckCircle2 size={18} className="text-blue-600 dark:text-blue-300 animate-pulse" />
  <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">Updated</span>
@@ -314,7 +314,16 @@ export function AttendanceViewer({ classId, adminId, enrollments }: Props) {
  </button>
  </>
  ) : (
+ <>
  <span className="text-muted-foreground text-sm italic">Not marked</span>
+ <button
+ onClick={() => handleEdit(enrollment.student.id, 'PRESENT')}
+ className="px-2.5 py-1 rounded text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition"
+ title="Mark attendance"
+ >
+ Mark
+ </button>
+ </>
  )}
  </div>
  )}

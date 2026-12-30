@@ -72,12 +72,19 @@ export function WhatsAppConfig() {
 
  const handleDisconnect = async () => {
  if (!confirm('Are you sure you want to disconnect WhatsApp session?')) return
+ setQrError(null)
  try {
- await fetch('/api/admin/whatsapp/status', { method: 'DELETE' })
+ const res = await fetch('/api/admin/whatsapp/status', { method: 'DELETE' })
+ if (!res.ok) {
+ const errData = await res.json().catch(() => ({}))
+ setQrError(errData.error || `Failed to disconnect (HTTP ${res.status})`)
+ return
+ }
  setQrCodeData(null)
  fetchStatus()
  } catch (err) {
  console.error('Logout error:', err)
+ setQrError(err instanceof Error ? err.message : 'Network error during disconnect')
  }
  }
 
@@ -161,10 +168,10 @@ export function WhatsAppConfig() {
  {isConnected && <ShieldCheck className="text-emerald-500" size={20} />}
  </h3>
  <p className="text-xs text-muted-foreground ">
- Host: <code className="font-mono bg-muted px-2 py-0.5 rounded text-indigo-600 dark:text-indigo-400">https://shams-sms-whatsapp.onrender.com</code>
+ Gateway: <span className="font-semibold text-indigo-600 dark:text-indigo-400">Evolution API (configured via environment)</span>
  </p>
  <p className="text-xs text-muted-foreground ">
- Session Store: <span className="font-semibold text-emerald-600 dark:text-emerald-400">Neon PostgreSQL (Persistent)</span>
+ Session Store: <span className="font-semibold text-emerald-600 dark:text-emerald-400">Persistent Remote Session</span>
  </p>
  </div>
 

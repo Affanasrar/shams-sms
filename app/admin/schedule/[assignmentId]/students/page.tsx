@@ -2,10 +2,11 @@
 import prisma from '@/lib/prisma'
 import { ArrowLeft, Users, Calendar, Clock, MapPin, User, LogOut } from 'lucide-react'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+
+export const dynamic = 'force-dynamic'
 
 type Props = {
- params: { assignmentId: string }
+ params: Promise<{ assignmentId: string }>
 }
 
 export default async function EnrolledStudentsPage({ params }: Props) {
@@ -41,7 +42,7 @@ export default async function EnrolledStudentsPage({ params }: Props) {
  },
  teacher: true,
  enrollments: {
- where: { status: 'ACTIVE' },
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } },
  select: {
  id: true,
  joiningDate: true,
@@ -81,12 +82,12 @@ export default async function EnrolledStudentsPage({ params }: Props) {
  )
  }
 
- // Fetch total enrollments in the same slot across all assignments
+ // Fetch total enrollments in the same slot across all assignments (ACTIVE + PENDING_COMPLETION)
  const slotAssignments = await prisma.courseOnSlot.findMany({
  where: { slotId: assignment.slotId },
  include: {
  enrollments: {
- where: { status: 'ACTIVE' }
+ where: { status: { in: ['ACTIVE', 'PENDING_COMPLETION'] } }
  }
  }
  })
@@ -94,7 +95,7 @@ export default async function EnrolledStudentsPage({ params }: Props) {
  const totalEnrollmentsInSlot = slotAssignments.reduce((total, a) => total + a.enrollments.length, 0)
  const enrollmentsInThisCourse = assignment.enrollments.length
  const enrollmentsInOtherCourses = totalEnrollmentsInSlot - enrollmentsInThisCourse
- const effectiveCapacity = assignment.slot.room.capacity - enrollmentsInOtherCourses
+ const effectiveCapacity = Math.max(0, assignment.slot.room.capacity - enrollmentsInOtherCourses)
  const totalStudents = enrollmentsInThisCourse
  const capacity = effectiveCapacity
  const isFull = totalStudents >= capacity
@@ -235,8 +236,8 @@ export default async function EnrolledStudentsPage({ params }: Props) {
  <p className="text-sm text-muted-foreground">Address: {enrollment.student.address}</p>
  </div>
  <div className="text-right text-sm text-muted-foreground">
- <p>Joined: {enrollment.joiningDate.toLocaleDateString()}</p>
- {enrollment.endDate && <p>Ends: {enrollment.endDate.toLocaleDateString()}</p>}
+ <p>Joined: {enrollment.joiningDate.toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi' })}</p>
+ {enrollment.endDate && <p>Ends: {enrollment.endDate.toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi' })}</p>}
  </div>
  </div>
  </div>

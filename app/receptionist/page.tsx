@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { ReceptionistSummaryGrid } from '@/components/receptionist/receptionist-summary-grid'
 import { ArrowRight, BadgeCheck, BookOpen, CalendarDays, Layers3, Sparkles, UserPlus, Users, CalendarClock } from 'lucide-react'
 import { unstable_noStore as noStore } from 'next/cache'
+import { requireReceptionistRole } from '@/lib/auth-utils'
 
 const actionCards = [
  {
@@ -26,12 +27,16 @@ const actionCards = [
 ]
 
 export default async function ReceptionistHomePage() {
+ await requireReceptionistRole()
  noStore()
+
+ const thirtyDaysAgo = new Date()
+ thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
 
  const [students, activeEnrollments, recentAdmissions, roomAssignments] = await Promise.all([
  prisma.student.count(),
  prisma.enrollment.count({ where: { status: 'ACTIVE' } }),
- prisma.student.count({ where: { admission: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } }),
+ prisma.student.count({ where: { admission: { gte: thirtyDaysAgo } } }),
  prisma.courseOnSlot.count()
  ])
 

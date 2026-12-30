@@ -14,8 +14,10 @@ interface ReportsPageProps {
 export default async function FeesReportsPage(props: ReportsPageProps) {
  const searchParams = await props.searchParams
  const now = new Date()
- const startDate = searchParams.start ? new Date(searchParams.start as string) : subDays(now, 30)
- const endDate = searchParams.end ? new Date(searchParams.end as string) : now
+ const parsedStart = searchParams.start ? new Date(searchParams.start as string) : null
+ const parsedEnd = searchParams.end ? new Date(searchParams.end as string) : null
+ const startDate = parsedStart && !isNaN(parsedStart.getTime()) ? parsedStart : subDays(now, 30)
+ const endDate = parsedEnd && !isNaN(parsedEnd.getTime()) ? parsedEnd : now
  endDate.setHours(23, 59, 59, 999)
 
  const [courses, students, fees] = await Promise.all([

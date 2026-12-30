@@ -37,37 +37,40 @@ export async function GET(request: NextRequest) {
  })
  const todaysAttendance = Array.from(new Set(todaysAttendanceRows.map(r => r.studentId))).length
 
- // Overdue fees (older than 30 days)
- const thirtyDaysAgo = new Date()
- thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
- const overdueFees = await prisma.fee.count({
- where: {
- status: { in: ['UNPAID', 'PARTIAL'] },
- dueDate: { lt: thirtyDaysAgo }
+ // Overdue fees (past due date, excluding DROPPED enrollments)
+ const overdueWhere = {
+ status: { in: ['UNPAID' as const, 'PARTIAL' as const] },
+ dueDate: { lt: todayStart },
+ OR: [
+ { enrollmentId: null },
+ { enrollment: { status: { in: ['ACTIVE' as const, 'PENDING_COMPLETION' as const] } } }
+ ]
  }
- })
+ const overdueFees = await prisma.fee.count({ where: overdueWhere })
  // Also compute overdue amount (sum of outstanding amounts)
  const overdueSums = await prisma.fee.aggregate({
- where: {
- status: { in: ['UNPAID', 'PARTIAL'] },
- dueDate: { lt: thirtyDaysAgo }
- },
+ where: overdueWhere,
  _sum: {
  finalAmount: true,
  paidAmount: true
  }
  })
- const overdueAmount = Number((overdueSums._sum.finalAmount || 0)) - Number((overdueSums._sum.paidAmount || 0))
+ const overdueAmount = Math.max(0, Number((overdueSums._sum.finalAmount || 0)) - Number((overdueSums._sum.paidAmount || 0)))
 
- // Pending fees (all UNPAID or PARTIAL, regardless of due date)
- const pendingFees = await prisma.fee.count({
- where: { status: { in: ['UNPAID', 'PARTIAL'] } }
- })
+ // Pending fees (all UNPAID or PARTIAL for active/pending enrollments)
+ const pendingWhere = {
+ status: { in: ['UNPAID' as const, 'PARTIAL' as const] },
+ OR: [
+ { enrollmentId: null },
+ { enrollment: { status: { in: ['ACTIVE' as const, 'PENDING_COMPLETION' as const] } } }
+ ]
+ }
+ const pendingFees = await prisma.fee.count({ where: pendingWhere })
  const pendingSums = await prisma.fee.aggregate({
- where: { status: { in: ['UNPAID', 'PARTIAL'] } },
+ where: pendingWhere,
  _sum: { finalAmount: true, paidAmount: true }
  })
- const pendingAmount = Number((pendingSums._sum.finalAmount || 0)) - Number((pendingSums._sum.paidAmount || 0))
+ const pendingAmount = Math.max(0, Number((pendingSums._sum.finalAmount || 0)) - Number((pendingSums._sum.paidAmount || 0)))
 
  // Recent activities: query AuditLog first, fallback to transactions/enrollments
  const auditLogs = await prisma.auditLog.findMany({

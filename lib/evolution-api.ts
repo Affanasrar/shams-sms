@@ -1,8 +1,18 @@
 // lib/evolution-api.ts
 
-const EVOLUTION_API_URL = (process.env.EVOLUTION_API_URL || 'https://shams-sms-whatsapp.onrender.com').replace(/\/$/, '')
-const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'Lenovot560@'
-const EVOLUTION_INSTANCE_NAME = process.env.EVOLUTION_INSTANCE_NAME || 'shams-whatsapp'
+function getEvolutionConfig() {
+  const apiUrl = process.env.EVOLUTION_API_URL?.trim().replace(/\/$/, '')
+  const apiKey = process.env.EVOLUTION_API_KEY?.trim()
+  const instanceName = process.env.EVOLUTION_INSTANCE_NAME?.trim() || 'shams-whatsapp'
+
+  if (!apiUrl || !apiKey) {
+    throw new Error(
+      'Evolution API is not configured: EVOLUTION_API_URL and EVOLUTION_API_KEY environment variables are required.'
+    )
+  }
+
+  return { apiUrl, apiKey, instanceName }
+}
 
 export function normalizeWhatsAppNumber(phone: string): string | null {
   const digits = phone.replace(/[^+0-9]/g, '')
@@ -49,29 +59,26 @@ export type SendWhatsAppResponse = {
  * Fetch connection state for the configured WhatsApp instance
  */
 export async function getWhatsAppConnectionState(): Promise<InstanceStatusResponse> {
-  if (!EVOLUTION_API_URL || !EVOLUTION_API_KEY) {
-    return { success: false, state: 'unknown', instanceName: EVOLUTION_INSTANCE_NAME, error: 'Evolution API credentials missing' }
-  }
-
-  const endpoint = `${EVOLUTION_API_URL}/instance/connectionState/${EVOLUTION_INSTANCE_NAME}`
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
+  const endpoint = `${apiUrl}/instance/connectionState/${instanceName}`
 
   try {
     const res = await fetch(endpoint, {
       method: 'GET',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
         'Content-Type': 'application/json',
       },
       cache: 'no-store',
     })
 
     if (res.status === 404) {
-      return { success: true, state: 'close', instanceName: EVOLUTION_INSTANCE_NAME }
+      return { success: true, state: 'close', instanceName }
     }
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '')
-      return { success: false, state: 'unknown', instanceName: EVOLUTION_INSTANCE_NAME, error: `API ${res.status}: ${errText.slice(0, 100)}` }
+      return { success: false, state: 'unknown', instanceName, error: `API ${res.status}: ${errText.slice(0, 100)}` }
     }
 
     const data = await res.json()
@@ -80,14 +87,14 @@ export async function getWhatsAppConnectionState(): Promise<InstanceStatusRespon
     return {
       success: true,
       state,
-      instanceName: EVOLUTION_INSTANCE_NAME,
+      instanceName,
     }
   } catch (err) {
     console.error('Failed to get WhatsApp connection state:', err)
     return {
       success: false,
       state: 'unknown',
-      instanceName: EVOLUTION_INSTANCE_NAME,
+      instanceName,
       error: err instanceof Error ? err.message : 'Network error',
     }
   }
@@ -97,20 +104,18 @@ export async function getWhatsAppConnectionState(): Promise<InstanceStatusRespon
  * Create or connect the instance and retrieve the QR code
  */
 export async function connectWhatsAppInstance(): Promise<QrCodeResponse> {
-  if (!EVOLUTION_API_URL || !EVOLUTION_API_KEY) {
-    return { success: false, error: 'Evolution API credentials missing' }
-  }
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
 
   try {
     // 1. Try to create the instance if it doesn't exist
-    const createRes = await fetch(`${EVOLUTION_API_URL}/instance/create`, {
+    const createRes = await fetch(`${apiUrl}/instance/create`, {
       method: 'POST',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        instanceName: EVOLUTION_INSTANCE_NAME,
+        instanceName,
         qrcode: true,
         integration: 'WHATSAPP-BAILEYS',
       }),
@@ -131,10 +136,10 @@ export async function connectWhatsAppInstance(): Promise<QrCodeResponse> {
     }
 
     // 2. If creation fails or instance already exists, call connect
-    const connectRes = await fetch(`${EVOLUTION_API_URL}/instance/connect/${EVOLUTION_INSTANCE_NAME}`, {
+    const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}`, {
       method: 'GET',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
       },
       cache: 'no-store',
     })
@@ -165,14 +170,15 @@ export async function connectWhatsAppInstance(): Promise<QrCodeResponse> {
  * Check if a phone number is registered on WhatsApp
  */
 export async function isNumberOnWhatsApp(phone: string): Promise<boolean> {
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
   const number = normalizeWhatsAppNumber(phone)
   if (!number) return false
 
   try {
-    const res = await fetch(`${EVOLUTION_API_URL}/chat/whatsappNumbers/${EVOLUTION_INSTANCE_NAME}`, {
+    const res = await fetch(`${apiUrl}/chat/whatsappNumbers/${instanceName}`, {
       method: 'POST',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -203,12 +209,13 @@ export async function isNumberOnWhatsApp(phone: string): Promise<boolean> {
  * Send a text message via WhatsApp (Evolution API)
  */
 export async function sendWhatsAppMessage(phone: string, text: string): Promise<SendWhatsAppResponse> {
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
   const recipient = normalizeWhatsAppNumber(phone)
   if (!recipient) {
     return { success: false, error: 'Invalid phone number format' }
   }
 
-  const endpoint = `${EVOLUTION_API_URL}/message/sendText/${EVOLUTION_INSTANCE_NAME}`
+  const endpoint = `${apiUrl}/message/sendText/${instanceName}`
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 12000) // 12s timeout
 
@@ -216,7 +223,7 @@ export async function sendWhatsAppMessage(phone: string, text: string): Promise<
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -263,12 +270,13 @@ export async function sendWhatsAppDocument(
   fileName: string,
   caption: string
 ): Promise<SendWhatsAppResponse> {
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
   const recipient = normalizeWhatsAppNumber(phone)
   if (!recipient) {
     return { success: false, error: 'Invalid phone number format' }
   }
 
-  const endpoint = `${EVOLUTION_API_URL}/message/sendMedia/${EVOLUTION_INSTANCE_NAME}`
+  const endpoint = `${apiUrl}/message/sendMedia/${instanceName}`
   const base64Data = pdfBuffer.toString('base64')
   const mediaDataUrl = `data:application/pdf;base64,${base64Data}`
 
@@ -281,7 +289,7 @@ export async function sendWhatsAppDocument(
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'apikey': EVOLUTION_API_KEY,
+          'apikey': apiKey,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -320,11 +328,12 @@ export async function sendWhatsAppDocument(
  * Logout / Disconnect WhatsApp instance
  */
 export async function logoutWhatsAppInstance(): Promise<{ success: boolean; error?: string }> {
+  const { apiUrl, apiKey, instanceName } = getEvolutionConfig()
   try {
-    const res = await fetch(`${EVOLUTION_API_URL}/instance/logout/${EVOLUTION_INSTANCE_NAME}`, {
+    const res = await fetch(`${apiUrl}/instance/logout/${instanceName}`, {
       method: 'DELETE',
       headers: {
-        'apikey': EVOLUTION_API_KEY,
+        'apikey': apiKey,
       },
       cache: 'no-store',
     })

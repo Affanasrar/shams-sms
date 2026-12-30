@@ -145,11 +145,11 @@ export function StreamlinedAdmissionForm({ assignments, basePath = '/admin' }: S
 
   const finalFee = Math.max(0, baseFee - calculatedDiscount)
 
-  // Auto set paymentAmount to finalFee when isPaying is toggled on or finalFee changes
+  // Auto set / clamp paymentAmount when isPaying is toggled on or finalFee changes
   useEffect(() => {
-    if (isPaying && finalFee > 0) {
+    if (isPaying) {
       const currentVal = form.getValues('paymentAmount')
-      if (currentVal === 0 || currentVal === undefined) {
+      if (currentVal === 0 || currentVal === undefined || currentVal > finalFee) {
         form.setValue('paymentAmount', finalFee)
       }
     }
@@ -160,7 +160,11 @@ export function StreamlinedAdmissionForm({ assignments, basePath = '/admin' }: S
     startTransition(async () => {
       const result = await onboardStudentAction(data)
       if (result.success) {
-        router.push(`${basePath}/students/${result.studentId}`)
+        const destination =
+          basePath === '/receptionist'
+            ? '/receptionist/students'
+            : `${basePath}/students/${result.studentId}`
+        router.push(destination)
         router.refresh()
       } else {
         setServerError(result.error || 'An error occurred during admission.')
@@ -211,7 +215,7 @@ export function StreamlinedAdmissionForm({ assignments, basePath = '/admin' }: S
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-foreground">Father's Name *</label>
+            <label className="mb-1.5 block text-sm font-semibold text-foreground">Father&apos;s Name *</label>
             <input 
               {...form.register('fatherName')}
               placeholder="e.g. Ahmed Khan"
@@ -305,7 +309,11 @@ export function StreamlinedAdmissionForm({ assignments, basePath = '/admin' }: S
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-foreground">Select Course *</label>
                   <select 
-                    {...form.register('courseId')}
+                    {...form.register('courseId', {
+                      onChange: () => {
+                        form.setValue('courseOnSlotId', '')
+                      }
+                    })}
                     className="w-full rounded-2xl border border-border bg-muted/60 px-4 py-3 text-sm text-foreground shadow-xs outline-none transition focus:border-cyan-500 focus:bg-card focus:ring-2 focus:ring-cyan-500/20"
                   >
                     <option value="">-- Choose a Course --</option>

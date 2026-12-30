@@ -3,10 +3,14 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 // 👇 Define ALL routes that require login
 const isProtectedRoute = createRouteMatcher([
-  '/admin(.*)',       // Protect Admin Panel
-  '/teacher(.*)',     // Protect Teacher Portal
-  '/check-role(.*)',  // Protect the "Traffic Cop" page
-  '/api/enrollment(.*)'
+  '/admin(.*)',        // Protect Admin Panel
+  '/teacher(.*)',      // Protect Teacher Portal
+  '/receptionist(.*)', // Protect Receptionist Portal
+  '/dashboard(.*)',    // Protect Legacy Dashboard Gateway
+  '/check-role(.*)',   // Protect the "Traffic Cop" page
+  '/api/admin(.*)',    // Protect Admin APIs
+  '/api/teacher(.*)',  // Protect Teacher APIs
+  '/api/enrollments(.*)', // Protect Enrollments API
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

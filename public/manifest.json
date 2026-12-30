@@ -1,10 +1,10 @@
 {
-  "name": "Shams SMS - Teacher",
-  "short_name": "Shams",
-  "start_url": "/teacher",
+  "name": "Shams Commercial Institute — SMS",
+  "short_name": "Shams SMS",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "theme_color": "#0f172a",
   "orientation": "portrait",
   "icons": [
     {

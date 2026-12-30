@@ -39,7 +39,7 @@ export function CourseFeeCard({ course }: Props) {
  <div className="bg-card border rounded-lg overflow-hidden shadow-sm">
  <button
  onClick={() => setIsExpanded(!isExpanded)}
- className="w-full bg-gradient-to-r from-blue-50 to-blue-100 px-6 py-4 border-b hover:from-blue-100 hover:to-blue-150 transition-colors"
+ className="w-full bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/40 px-6 py-4 border-b hover:from-blue-100 hover:to-blue-200 dark:hover:from-blue-950/70 dark:hover:to-blue-900/60 transition-colors"
  >
  <div className="flex justify-between items-start">
  <div className="flex items-start gap-3 flex-1 text-left">
@@ -82,8 +82,7 @@ export function CourseFeeCard({ course }: Props) {
  <tr>
  <th className="px-6 py-3">Student ID</th>
  <th className="px-6 py-3">Student Name</th>
- <th className="px-6 py-3">Father's Name</th>
- <th className="px-6 py-3">Father's Name</th>
+ <th className="px-6 py-3">Father&apos;s Name</th>
  <th className="px-6 py-3">Total Fees</th>
  <th className="px-6 py-3">Paid</th>
  <th className="px-6 py-3">Pending</th>
@@ -98,10 +97,18 @@ export function CourseFeeCard({ course }: Props) {
  .filter(fee => fee.status === 'UNPAID' || fee.status === 'PARTIAL')
  .reduce((sum, fee) => sum + (Number(fee.finalAmount) - Number(fee.paidAmount)), 0)
  
- const status = pendingFees === 0 ? 'PAID' : (paidFees > 0 ? 'PARTIAL' : 'UNPAID')
- const statusColor = status === 'PAID' ? 'bg-green-100 text-green-800 dark:text-green-300' : 
- status === 'PARTIAL' ? 'bg-yellow-100 text-yellow-800 dark:text-yellow-300' : 
- 'bg-red-100 text-red-800 dark:text-red-300'
+ const status = enrollment.fees.length === 0
+ ? 'NO FEES'
+ : pendingFees === 0
+ ? 'PAID'
+ : (paidFees > 0 ? 'PARTIAL' : 'UNPAID')
+ const statusColor = status === 'NO FEES'
+ ? 'bg-muted text-muted-foreground'
+ : status === 'PAID'
+ ? 'bg-green-100 text-green-800 dark:text-green-300'
+ : status === 'PARTIAL'
+ ? 'bg-yellow-100 text-yellow-800 dark:text-yellow-300'
+ : 'bg-red-100 text-red-800 dark:text-red-300'
 
  return (
  <tr key={enrollment.id} className="hover:bg-muted">

@@ -135,7 +135,12 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  ))}
  </div>
 
- {activeFormat && (
+ {!activeFormat ? (
+ <div className="rounded-xl border border-dashed border-border bg-muted/50 p-10 text-center text-muted-foreground">
+ <p className="font-semibold text-foreground">No report formats configured yet</p>
+ <p className="mt-1 text-sm">Default built-in PDF layouts will be used automatically until report formats are seeded.</p>
+ </div>
+ ) : (
  <div className="space-y-8">
  {/* Basic Settings */}
  <div className="bg-muted rounded-xl p-6">
@@ -229,7 +234,7 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  <input
  type="number"
  value={activeFormat[key as keyof ReportFormat] as number}
- onChange={(e) => updateFormat(key as keyof ReportFormat, parseInt(e.target.value))}
+ onChange={(e) => updateFormat(key as keyof ReportFormat, parseInt(e.target.value, 10) || 0)}
  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all duration-200"
  min="0"
  max="200"
@@ -268,7 +273,7 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  <input
  type="number"
  value={activeFormat.titleFontSize}
- onChange={(e) => updateFormat('titleFontSize', parseInt(e.target.value))}
+ onChange={(e) => updateFormat('titleFontSize', parseInt(e.target.value, 10) || 12)}
  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
  min="12"
  max="48"
@@ -298,7 +303,7 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  <input
  type="number"
  value={activeFormat.subtitleFontSize}
- onChange={(e) => updateFormat('subtitleFontSize', parseInt(e.target.value))}
+ onChange={(e) => updateFormat('subtitleFontSize', parseInt(e.target.value, 10) || 8)}
  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
  min="8"
  max="24"
@@ -328,7 +333,7 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  <input
  type="number"
  value={activeFormat.bodyFontSize}
- onChange={(e) => updateFormat('bodyFontSize', parseInt(e.target.value))}
+ onChange={(e) => updateFormat('bodyFontSize', parseInt(e.target.value, 10) || 8)}
  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
  min="8"
  max="16"
@@ -549,7 +554,7 @@ export function ReportFormatConfig({ formats: initialFormats }: Props) {
  {/* Save Button */}
  <div className="flex items-center justify-between pt-6 border-t">
  <div className="text-sm text-muted-foreground">
- Changes are saved automatically for each report type
+ Click Save Format to persist changes for this report type
  </div>
  <button
  onClick={saveFormat}

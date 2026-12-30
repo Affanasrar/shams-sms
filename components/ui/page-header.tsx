@@ -16,6 +16,8 @@ export function PageHeader({ title, description, actions, backHref, backLabel }:
  {backHref && (
  <Link
  href={backHref}
+ aria-label={backLabel || 'Go back'}
+ title={backLabel || 'Go back'}
  className="text-muted-foreground hover:text-foreground transition"
  >
  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

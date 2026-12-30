@@ -190,7 +190,7 @@ export function StudentReport({ data, generatedAt, format }: StudentReportProps)
  <Text style={dynamicStyles.infoLabel}>Name:</Text>
  <Text style={dynamicStyles.infoValue}>{data.student.name}</Text>
 
- <Text style={dynamicStyles.infoLabel}>Father's Name:</Text>
+ <Text style={dynamicStyles.infoLabel}>Father&apos;s Name:</Text>
  <Text style={dynamicStyles.infoValue}>{data.student.fatherName}</Text>
  </View>
  <View style={dynamicStyles.infoColumn}>

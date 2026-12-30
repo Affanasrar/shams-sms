@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Clock, Trash2, X, AlertCircle, CheckCircle2 } from 'lucide-react'
@@ -45,11 +46,13 @@ export function EnrollmentRowActions({
  availableSlotsForCourse,
  status
 }: Props) {
+ const router = useRouter()
  const [isTimingModalOpen, setIsTimingModalOpen] = useState(false)
  const [selectedSlot, setSelectedSlot] = useState<string>('')
  const [state, setState] = useState<ActionState>(initialState)
  const [isLoading, setIsLoading] = useState(false)
  const [showRefundModal, setShowRefundModal] = useState(false)
+ const [actionError, setActionError] = useState<string | null>(null)
  const [mounted, setMounted] = useState(false)
 
  useEffect(() => {
@@ -80,8 +83,8 @@ export function EnrollmentRowActions({
  setIsTimingModalOpen(false)
  setSelectedSlot('')
  setState(initialState)
- window.location.reload()
- }, 2000)
+ router.refresh()
+ }, 1200)
  }
  } catch (error) {
  setState({
@@ -121,23 +124,35 @@ export function EnrollmentRowActions({
  )}
 
  {isDropped ? (
- <form
- action={async (formData) => {
- await restoreEnrollment(formData)
- }}
- >
- <input type="hidden" name="enrollmentId" value={enrollmentId} />
  <button
- type="submit"
- className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-300 transition-all hover:border-emerald-600 hover:bg-emerald-600 hover:text-white dark:text-emerald-400 dark:hover:bg-emerald-600 "
+ type="button"
+ disabled={isLoading}
+ onClick={async () => {
+ setActionError(null)
+ setIsLoading(true)
+ try {
+ const formData = new FormData()
+ formData.append('enrollmentId', enrollmentId)
+ const res = await restoreEnrollment(formData)
+ if (res && 'error' in res && res.error) {
+ setActionError(res.error)
+ } else {
+ router.refresh()
+ }
+ } catch (err) {
+ setActionError(err instanceof Error ? err.message : 'Failed to restore enrollment')
+ } finally {
+ setIsLoading(false)
+ }
+ }}
+ className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-300 transition-all hover:border-emerald-600 hover:bg-emerald-600 hover:text-white dark:text-emerald-400 dark:hover:bg-emerald-600 disabled:opacity-50"
  title="Restore Enrollment"
  >
- <CheckCircle2 size={14} /> Restore
+ <CheckCircle2 size={14} /> {isLoading ? 'Restoring…' : 'Restore'}
  </button>
- </form>
  ) : (
  <button
- onClick={() => setShowRefundModal(true)}
+ onClick={() => { setActionError(null); setShowRefundModal(true) }}
  className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300 transition-all hover:border-rose-600 hover:bg-rose-600 hover:text-white dark:text-rose-400 dark:hover:bg-rose-600 "
  title="Drop Student from Class"
  >
@@ -145,6 +160,9 @@ export function EnrollmentRowActions({
  </button>
  )}
  </div>
+ {actionError && !showRefundModal && (
+ <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">{actionError}</p>
+ )}
 
  {/* Drop / Refund Modal rendered via createPortal directly in document.body */}
  {mounted && showRefundModal && createPortal(
@@ -153,7 +171,7 @@ export function EnrollmentRowActions({
  {/* Header */}
  <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-rose-950 px-6 py-5 text-white">
  <div className="flex items-center gap-3">
- <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/400/20">
+ <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20">
  <AlertCircle className="h-5 w-5 text-rose-300" />
  </div>
  <div>
@@ -171,33 +189,45 @@ export function EnrollmentRowActions({
 
  <div className="rounded-2xl border border-border bg-muted p-4 space-y-2.5">
  <div className="flex items-start gap-2.5">
- <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-950/400" />
+ <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
  <p className="text-xs text-muted-foreground ">
  <span className="font-semibold text-foreground ">Refund Fees:</span> Delete unpaid current month fees so the student leaves with zero debt.
  </p>
  </div>
  <div className="flex items-start gap-2.5">
- <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber-50 dark:bg-amber-950/400" />
+ <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
  <p className="text-xs text-muted-foreground ">
  <span className="font-semibold text-foreground ">Keep Fees:</span> Keep unpaid fees on record — student balance remains owed.
  </p>
  </div>
  </div>
 
+ {actionError && (
+ <div className="rounded-xl border border-rose-200 dark:border-rose-800/40 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+ {actionError}
+ </div>
+ )}
+
  <div className="flex flex-col gap-2 sm:flex-row">
  <button
  type="button"
  disabled={isLoading}
  onClick={async () => {
+ setActionError(null)
  setIsLoading(true)
  try {
  const formData = new FormData()
  formData.append('enrollmentId', enrollmentId)
  formData.append('refund', 'true')
- await dropStudent(formData)
+ const res = await dropStudent(formData)
+ if (res && 'error' in res && res.error) {
+ setActionError(res.error)
+ } else {
  setShowRefundModal(false)
+ router.refresh()
+ }
  } catch (err) {
- console.error(err)
+ setActionError(err instanceof Error ? err.message : 'Failed to drop student')
  } finally {
  setIsLoading(false)
  }
@@ -210,15 +240,21 @@ export function EnrollmentRowActions({
  type="button"
  disabled={isLoading}
  onClick={async () => {
+ setActionError(null)
  setIsLoading(true)
  try {
  const formData = new FormData()
  formData.append('enrollmentId', enrollmentId)
  formData.append('refund', 'false')
- await dropStudent(formData)
+ const res = await dropStudent(formData)
+ if (res && 'error' in res && res.error) {
+ setActionError(res.error)
+ } else {
  setShowRefundModal(false)
+ router.refresh()
+ }
  } catch (err) {
- console.error(err)
+ setActionError(err instanceof Error ? err.message : 'Failed to drop student')
  } finally {
  setIsLoading(false)
  }

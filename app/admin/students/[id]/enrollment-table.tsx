@@ -31,14 +31,15 @@ interface EnrollmentTableProps {
 
 function StatusBadge({ status }: { status: string }) {
  const statusStyles = {
- ACTIVE: 'bg-green-100 text-green-800 dark:text-green-300',
- COMPLETED: 'bg-blue-100 text-blue-800 dark:text-blue-300',
- DROPPED: 'bg-red-100 text-red-800 dark:text-red-300'
+ ACTIVE: 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300',
+ PENDING_COMPLETION: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+ COMPLETED: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
+ DROPPED: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
  }
 
  return (
  <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusStyles[status as keyof typeof statusStyles] || 'bg-muted text-foreground'}`}>
- {status}
+ {status.replace(/_/g, ' ')}
  </span>
  )
 }
@@ -50,9 +51,10 @@ export function EnrollmentTable({ enrollments }: EnrollmentTableProps) {
  <>
  <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
  <div className="border-b border-border bg-muted px-6 py-4">
- <h3 className="text-lg font-semibold text-foreground">Active enrollments</h3>
+ <h3 className="text-lg font-semibold text-foreground">Enrollments</h3>
  <p className="text-sm text-muted-foreground">Courses, timing, and lifecycle status in one view.</p>
  </div>
+ <div className="overflow-x-auto">
  <table className="w-full text-left text-sm">
  <thead className="bg-card text-muted-foreground">
  <tr>
@@ -131,6 +133,7 @@ export function EnrollmentTable({ enrollments }: EnrollmentTableProps) {
  })}
  </tbody>
  </table>
+ </div>
  </div>
 
  <ExtendCourseModal
